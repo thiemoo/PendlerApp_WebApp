@@ -12,6 +12,7 @@ solange kein Firebase-Projekt eingetragen ist, nur im Browser.
 
 - **Tankbelege** – auch Teilfüllungen; genauer Verbrauch ab zwei Volltankungen, vorher Bordcomputer-Wert
 - **Fahrten** – Auto oder Zug, mit Notiz und Häkchen für Privatfahrten
+- **km-Stand** – bei Autofahrten einfach den Tachostand am Ende eintippen, die App rechnet die Strecke aus
 - **Routenrechner** – km aus Stationen berechnen, z. B. Zuhause → Tankstelle → Hochschule
 - **Bahnstrecke** – Bahn-km zwischen zwei Bahnhöfen aus dem Fahrplan
 - **Auswertung** – Kosten pro Monat, €/km für Auto und Ticket, ab wann sich das Ticket lohnt
@@ -33,6 +34,16 @@ keine JavaScript-Module, und die Firebase-Anmeldung braucht eine Webadresse. In 
 `public/index.html` → „Open with Live Server“).
 
 Tests der Rechenlogik: <http://localhost:8000/tests/>
+
+Testmodus ohne Firebase: <http://localhost:8000/?lokal> – Daten bleiben im Browser, die Cloud-Daten werden nicht angefasst.
+
+## km-Stand bei Autofahrten
+
+Statt die Strecke einzutragen, reicht der Tachostand am Ende der Fahrt. Die Strecke ist dann
+*neuer Stand − Stand am Ende der vorigen Fahrt*. Gibt es noch keine Fahrt mit km-Stand oder liegt ein Tankbeleg
+an einem späteren Tag, rechnet die App vom Tankbeleg aus. Ein Tankbeleg vom selben Tag zählt nicht, weil
+meist unterwegs getankt wird. Liegen dazwischen Autofahrten ohne km-Stand, weist die App darauf hin, denn
+deren km stecken in der Differenz mit drin. Die Übersicht zeigt den aktuellen Kilometerstand.
 
 ## Firebase einrichten
 
@@ -56,7 +67,8 @@ Gleich nutzbar für eine spätere Android-App (Datum immer als Text `JJJJ-MM-TT`
 users/{uid}                    { einstellungen: { standardstreckeKm, fixkostenAutoEurMonat,
                                    verbrauchBordcomputerL100, spritpreisEurProLiter, ticketLaeuftSowieso } }
 users/{uid}/tankbelege/{id}    { datum, betragEur, liter, kmStand, vollgetankt }
-users/{uid}/fahrten/{id}       { datum, verkehrsmittel: "AUTO" | "ZUG", km, notiz, privat, erstellt }
+users/{uid}/fahrten/{id}       { datum, verkehrsmittel: "AUTO" | "ZUG", km, notiz, privat, erstellt,
+                                 kmStand }   // kmStand: Tacho am Ende der Fahrt oder null
 users/{uid}/ticketpreise/{id}  { gueltigAb, preisEur }
 users/{uid}/orte/{id}          { name, adresse, lat, lon }
 ```

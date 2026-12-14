@@ -3,7 +3,7 @@
 
 import {
     Kostenrechner, Grundlage, STANDARD_EINSTELLUNGEN, einstellungen, tankbeleg, fahrt, ticketpreis,
-    pruefeKmStand, dekodierePolyline, polylineLaengeKm, luftlinieKm, nachEntfernung, koordinate,
+    pruefeKmStand, kmStandVorFahrt, aktuellerKmStand, dekodierePolyline, polylineLaengeKm, luftlinieKm, nachEntfernung, koordinate,
 } from '../js/rechner.js';
 import { zahlLesen, euro, datumLesen } from '../js/format.js';
 import { leseStrecke, typischeAbfahrt } from '../js/dienste.js';
@@ -348,6 +348,62 @@ test('Nächster Treffer kommt zuerst, ohne Bezugspunkt bleibt die Reihenfolge', 
 test('Ungültige Koordinaten werden abgelehnt', () => {
     wirft(() => koordinate(91, 0));
     wirft(() => koordinate(0, 181));
+});
+
+
+// ---------- km-Stand bei Autofahrten ----------
+
+const autoMitStand = (id, datum, km, kmStand) => fahrt({ id, datum, verkehrsmittel: 'AUTO', km, kmStand });
+const belegAm = (datum, kmStand) => tankbeleg({ datum, betragEur: 50, liter: 25, kmStand });
+
+test('km-Stand: nur bei Autofahrten, ganze Zahl', () => {
+    gleich(151608, autoMitStand('a', '2026-12-09', 62, 151608).kmStand);
+    gleich(null, autoMitStand('a', '2026-12-09', 62, 0).kmStand);
+    gleich(null, fahrt({ datum: '2026-12-09', verkehrsmittel: 'ZUG', kmStand: 151608 }).kmStand);
+    wirft(() => autoMitStand('a', '2026-12-09', 62, 151608.5));
+});
+
+test('km-Stand: Start ist das Ende der vorigen Fahrt', () => {
+    const s = kmStandVorFahrt([autoMitStand('a', '2026-12-07', 62, 151484)], [belegAm('2026-11-16', 150759)], '2026-12-09');
+    gleich({ kmStand: 151484, datum: '2026-12-07', quelle: 'Fahrt', ohneKmStand: 0 }, s);
+});
+
+test('km-Stand: Tankbeleg am selben Tag liegt mitten in der Fahrt und zählt nicht', () => {
+    const s = kmStandVorFahrt([autoMitStand('a', '2026-12-07', 62, 151484)], [belegAm('2026-12-08', 151546)], '2026-12-08');
+    gleich('Fahrt', s.quelle);
+    gleich(151484, s.kmStand);
+});
+
+test('km-Stand: Tankbeleg an einem späteren Tag als die letzte Fahrt zählt', () => {
+    const s = kmStandVorFahrt([autoMitStand('a', '2026-12-01', 62, 151000)], [belegAm('2026-12-08', 151546)], '2026-12-09');
+    gleich('Tankbeleg', s.quelle);
+    gleich(151546, s.kmStand);
+});
+
+test('km-Stand: ohne Fahrt mit Stand zählt der letzte Tankbeleg, sonst nichts', () => {
+    gleich(150759, kmStandVorFahrt([], [belegAm('2026-11-16', 150759)], '2026-12-08').kmStand);
+    gleich(null, kmStandVorFahrt([], [], '2026-12-08'));
+    gleich(null, kmStandVorFahrt([], [belegAm('2026-12-10', 151700)], '2026-12-08'));  // erst danach
+});
+
+test('km-Stand: Autofahrten dazwischen ohne Stand werden gezählt', () => {
+    const fahrten = [autoMitStand('a', '2026-12-01', 62, 151000), auto('2026-12-03', 62), auto('2026-12-04', 61),
+        zug('2026-12-05'), autoMitStand('b', '2026-12-09', 62, 151300)];
+    const s = kmStandVorFahrt(fahrten, [], '2026-12-09', 'b');  // Fahrt b wird gerade bearbeitet
+    gleich(151000, s.kmStand);
+    gleich(2, s.ohneKmStand);
+});
+
+test('km-Stand: Autofahrt am Tag des Tankbelegs ohne Stand wird gezählt', () => {
+    const s = kmStandVorFahrt([auto('2026-12-08', 62.1)], [belegAm('2026-12-08', 151546)], '2026-12-14');
+    gleich('Tankbeleg', s.quelle);
+    gleich(1, s.ohneKmStand);
+});
+
+test('Aktueller km-Stand: neuester Eintrag aus Fahrten und Tankbelegen', () => {
+    gleich(null, aktuellerKmStand([], []));
+    const s = aktuellerKmStand([autoMitStand('a', '2026-12-07', 62, 151484)], [belegAm('2026-12-08', 151546)]);
+    gleich({ kmStand: 151546, datum: '2026-12-08', quelle: 'Tankbeleg' }, s);
 });
 
 // ---------- Web-spezifisch: Eingaben, Dienste ----------

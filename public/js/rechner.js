@@ -46,13 +46,66 @@ export function tankbeleg({ id = null, datum, betragEur, liter, kmStand, vollget
 /**
  * Eine Fahrt. km: bei Autofahrten Pflicht (> 0), bei Zugfahrten optional (0 = unbekannt).
  * privat: keine Pendelfahrt – zählt nicht im Pendel-Vergleich.
+ * kmStand: optional, nur bei Autofahrten – Tachostand am Ende der Fahrt (null = nicht eingetragen).
  */
-export function fahrt({ id = null, datum, verkehrsmittel, km = 0, notiz = '', privat = false, erstellt }) {
+export function fahrt({ id = null, datum, verkehrsmittel, km = 0, notiz = '', privat = false, erstellt, kmStand = null }) {
     if (!datum) throw new Error('Datum fehlt');
     if (verkehrsmittel !== 'AUTO' && verkehrsmittel !== 'ZUG') throw new Error('Verkehrsmittel fehlt');
     if (verkehrsmittel === 'AUTO' && !(km > 0)) throw new Error('Strecke muss größer als 0 km sein');
     if (km < 0) throw new Error('Strecke darf nicht negativ sein');
-    return { id, datum, verkehrsmittel, km: km || 0, notiz: (notiz ?? '').trim(), privat: !!privat, erstellt: erstellt ?? Date.now() };
+    const stand = verkehrsmittel === 'AUTO' && kmStand > 0 ? kmStand : null;
+    if (stand !== null && !Number.isInteger(stand)) throw new Error('km-Stand muss eine ganze Zahl sein');
+    return { id, datum, verkehrsmittel, km: km || 0, notiz: (notiz ?? '').trim(), privat: !!privat,
+        erstellt: erstellt ?? Date.now(), kmStand: stand };
+}
+
+const neuester = liste => liste.reduce((a, b) =>
+    (!a || b.datum > a.datum || (b.datum === a.datum && b.kmStand > a.kmStand) ? b : a), null);
+
+/** Alle bekannten km-Stände aus Fahrten und Tankbelegen als {kmStand, datum, quelle}. */
+function kmStaende(fahrten, belege, ohneId) {
+    return {
+        ausFahrten: fahrten
+            .filter(f => f.kmStand > 0 && (ohneId == null || f.id !== ohneId))
+            .map(f => ({ kmStand: f.kmStand, datum: f.datum, quelle: 'Fahrt' })),
+        ausBelegen: belege
+            .filter(b => b.kmStand > 0)
+            .map(b => ({ kmStand: b.kmStand, datum: b.datum, quelle: 'Tankbeleg' })),
+    };
+}
+
+/** Neuester bekannter km-Stand überhaupt (Fahrt oder Tankbeleg), z. B. für die Übersicht; null ohne Angaben. */
+export function aktuellerKmStand(fahrten, belege) {
+    const { ausFahrten, ausBelegen } = kmStaende(fahrten, belege, null);
+    return neuester([...ausFahrten, ...ausBelegen]);
+}
+
+/**
+ * Ausgangspunkt, um aus dem km-Stand am Ende einer Fahrt am `datum` die Strecke zu berechnen.
+ *
+ * Grundsätzlich zählt das Ende der letzten Fahrt mit km-Stand – es ist der Start der neuen Fahrt.
+ * Ein Tankbeleg zählt nur, wenn es keine solche Fahrt gibt oder er an einem späteren Tag liegt als sie
+ * (aber vor dem Tag der neuen Fahrt). Ein Tankbeleg am selben Tag liegt meist mitten in der Fahrt;
+ * würde man von ihm aus rechnen, fiele die Strecke bis zur Tankstelle weg.
+ *
+ * `ohneKmStand` zählt die Autofahrten zwischen Ausgangspunkt und neuer Fahrt, für die kein km-Stand
+ * eingetragen ist: ihre km stecken in der Differenz mit drin (bei einem Tankbeleg auch die vom selben Tag).
+ *
+ * @param ohneId Fahrt, die gerade bearbeitet wird – zählt weder als Ausgangspunkt noch als Fahrt dazwischen
+ * @returns {{kmStand, datum, quelle: 'Fahrt' | 'Tankbeleg', ohneKmStand: number} | null}
+ */
+export function kmStandVorFahrt(fahrten, belege, datum, ohneId = null) {
+    const { ausFahrten, ausBelegen } = kmStaende(fahrten, belege, ohneId);
+    const f = neuester(ausFahrten.filter(s => s.datum <= datum));
+    const b = neuester(ausBelegen.filter(s => s.datum <= datum));
+    let start = f ?? b;
+    if (f && b && b.datum > f.datum && b.datum < datum) start = b;
+    if (!start) return null;
+    // Bei einem Tankbeleg zählen auch Autofahrten vom selben Tag: getankt wird meist unterwegs
+    const nachStart = x => (start.quelle === 'Tankbeleg' ? x.datum >= start.datum : x.datum > start.datum);
+    const ohneKmStand = fahrten.filter(x => x.verkehrsmittel === 'AUTO' && !(x.kmStand > 0)
+        && (ohneId == null || x.id !== ohneId) && nachStart(x) && x.datum <= datum).length;
+    return { ...start, ohneKmStand };
 }
 
 export function ticketpreis({ id = null, gueltigAb, preisEur }) {

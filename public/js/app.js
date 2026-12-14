@@ -4,7 +4,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { FirestoreSpeicher, LokalerSpeicher } from './speicher.js';
 import {
-    Kostenrechner, Grundlage, aktuellerMonat, heute, pruefeKmStand,
+    Kostenrechner, Grundlage, aktuellerMonat, heute, pruefeKmStand, kmStandVorFahrt, aktuellerKmStand,
     tankbeleg, fahrt, ticketpreis, einstellungen as neueEinstellungen,
 } from './rechner.js';
 import * as fmt from './format.js';
@@ -230,6 +230,20 @@ ansichten.uebersicht = {
             ? ' · privat zusätzlich ' + fmt.euro(m.privatAutokosten) : '';
         $('#ue-kosten-detail').textContent = `Auto ${fmt.euro(m.autokosten)} · Ticket ${fmt.euro(m.ticketpreis)}${privatKosten}`;
 
+        // Kilometerstand: neuester eingetragener Stand; Autofahrten danach ohne km-Stand ergeben eine Schätzung
+        const stand = aktuellerKmStand(fahrten, belege);
+        if (!stand) {
+            $('#ue-kmstand').textContent = '–';
+            $('#ue-kmstand-detail').textContent = 'Bei einer Autofahrt oder einem Tankbeleg eintragen';
+        } else {
+            $('#ue-kmstand').textContent = fmt.zahl(stand.kmStand, 0) + ' km';
+            const danach = fahrten.filter(f => f.verkehrsmittel === 'AUTO' && !(f.kmStand > 0) && f.datum > stand.datum);
+            const zusatz = danach.reduce((s, f) => s + f.km, 0);
+            $('#ue-kmstand-detail').textContent = `laut ${stand.quelle} vom ${fmt.datum(stand.datum)}` + (danach.length > 0
+                ? ` · danach ${danach.length}× Auto ohne km-Stand, also etwa ${fmt.zahl(Math.round(stand.kmStand + zusatz), 0)} km`
+                : '');
+        }
+
         const privatFahrten = m.privatFahrten() > 0 ? ` · dazu ${m.privatFahrten()}× privat` : '';
         if (m.gesamtFahrten() === 0) {
             $('#ue-anteil').textContent = '–';
@@ -249,6 +263,7 @@ ansichten.uebersicht = {
             ...fahrten.map(f => ({
                 datum: f.datum, sort: f.erstellt ?? 0, art: f.privat ? 'Privatfahrt' : 'Fahrt',
                 text: (f.verkehrsmittel === 'AUTO' ? 'Auto' : 'Zug') + (f.km > 0 ? ' · ' + fmt.km(f.km) : '')
+                    + (f.kmStand > 0 ? ' · km-Stand ' + fmt.zahl(f.kmStand, 0) : '')
                     + (f.notiz ? ` · „${f.notiz}“` : ''),
             })),
         ].sort((a, b) => b.datum.localeCompare(a.datum) || b.sort - a.sort).slice(0, LETZTE_EINTRAEGE);
@@ -383,13 +398,62 @@ let fahrtUebernehmen;
     const tabelle = $('#fahrt-tabelle');
     const bearbeitung = new Bearbeitung(form, 'Fahrt speichern');
     let fahrten = [];
+    let belege = [];
     let einst = null;
+    const info = $('#kmstand-info');
 
     const verkehrsmittel = () => form.elements.verkehrsmittel.value;
+
+    /**
+     * km-Stand am Ende der Fahrt → Strecke = neuer Stand − Stand am Ende der vorigen Fahrt (bzw. letzter Tankbeleg).
+     * Mit `fuellen = false` (beim Öffnen einer gespeicherten Fahrt) nur anzeigen, die gespeicherte Strecke bleibt.
+     */
+    const kmStandAuswerten = (fuellen = true) => {
+        info.textContent = '';
+        info.classList.remove('warnung');
+        const text = form.elements.kmStand.value.trim();
+        if (verkehrsmittel() !== 'AUTO' || !text) return;
+        let neu;
+        try {
+            neu = fmt.ganzzahlLesen(text, 'km-Stand');
+        } catch (e) {
+            info.textContent = e.message;
+            info.classList.add('warnung');
+            return;
+        }
+        let datum;
+        try {
+            datum = fmt.datumLesen(form.elements.datum.value);
+        } catch {
+            datum = heute();
+        }
+        const start = kmStandVorFahrt(fahrten, belege, datum, bearbeitung.id);
+        const herkunft = s => `${fmt.zahl(s.kmStand, 0)} (${s.quelle} vom ${fmt.datum(s.datum)})`;
+        if (!start) {
+            info.textContent = 'Noch kein früherer km-Stand – Strecke bitte diesmal selbst eintragen, ab der nächsten Fahrt rechnet die App.';
+            return;
+        }
+        if (neu <= start.kmStand) {
+            info.textContent = `Nicht größer als der letzte Stand ${herkunft(start)} – Tippfehler?`;
+            info.classList.add('warnung');
+            return;
+        }
+        const km = neu - start.kmStand;
+        if (fuellen) form.elements.km.value = fmt.eingabe(km, 0);
+        info.textContent = `= ${fmt.km(km)} seit ${herkunft(start)}`;
+        if (start.ohneKmStand > 0) {
+            info.textContent += ` · enthält ${start.ohneKmStand} ${start.ohneKmStand === 1 ? 'Autofahrt' : 'Autofahrten'} ohne km-Stand`;
+            info.classList.add('warnung');
+        }
+    };
+
+    form.elements.kmStand.addEventListener('input', () => kmStandAuswerten());
+    form.elements.datum.addEventListener('input', () => kmStandAuswerten());
 
     /** Auto: km Pflicht (Standardstrecke vorausgefüllt). Zug: Bahn-km optional, nur für die Auswertung. */
     const verkehrsmittelAnzeigen = () => {
         const istAuto = verkehrsmittel() === 'AUTO';
+        $('#fahrt-kmstand-zeile').hidden = !istAuto;
         $('#fahrt-km-label').textContent = istAuto ? 'Strecke (km)' : 'Bahn-km (optional)';
         form.elements.km.placeholder = istAuto ? 'Strecke in km' : 'leer lassen = unbekannt';
         $('#route-oeffnen').hidden = !istAuto;
@@ -411,6 +475,8 @@ let fahrtUebernehmen;
         bearbeitung.leeren();
         datumSetzen(form.elements.datum, heute());
         kmVorbelegen();
+        form.elements.kmStand.value = '';
+        kmStandAuswerten();
         form.elements.notiz.value = '';
         form.elements.privat.checked = false; // die meisten Fahrten sind Pendelfahrten
         auswahlAufheben(tabelle);
@@ -423,6 +489,8 @@ let fahrtUebernehmen;
         form.elements.verkehrsmittel.value = f.verkehrsmittel;
         verkehrsmittelAnzeigen();
         form.elements.km.value = f.km > 0 ? fmt.eingabe(f.km, 1) : '';
+        form.elements.kmStand.value = f.kmStand > 0 ? String(f.kmStand) : '';
+        kmStandAuswerten(false);
         form.elements.notiz.value = f.notiz;
         form.elements.privat.checked = f.privat;
     };
@@ -430,6 +498,7 @@ let fahrtUebernehmen;
     $$('input[name=verkehrsmittel]', form).forEach(r => r.addEventListener('change', () => {
         verkehrsmittelAnzeigen();
         kmVorbelegen();
+        kmStandAuswerten();
     }));
 
     form.addEventListener('submit', e => {
@@ -443,6 +512,7 @@ let fahrtUebernehmen;
                 id: bearbeitung.id,
                 datum: fmt.datumLesen(form.elements.datum.value),
                 verkehrsmittel: vm, km: strecke,
+                kmStand: vm === 'AUTO' ? fmt.optionaleZahlLesen(form.elements.kmStand.value, 'km-Stand') : null,
                 notiz: form.elements.notiz.value,
                 privat: form.elements.privat.checked,
                 erstellt: bearbeitung.id !== null ? bearbeitung.erstellt : undefined,
@@ -471,15 +541,16 @@ let fahrtUebernehmen;
 
     ansichten.fahrt = {
         async aktualisieren() {
-            [fahrten, einst] = await Promise.all([repo.alleFahrten(), repo.ladeEinstellungen()]);
+            [fahrten, belege, einst] = await Promise.all([repo.alleFahrten(), repo.alleTankbelege(), repo.ladeEinstellungen()]);
             if (bearbeitung.id === null) {
                 if (!form.elements.datum.value) datumSetzen(form.elements.datum, heute());
                 kmVorbelegen();
             }
             verkehrsmittelAnzeigen();
+            kmStandAuswerten(bearbeitung.id === null);
             tabelleFuellen(tabelle, fahrten, f => [
                 fmt.datum(f.datum), f.verkehrsmittel === 'AUTO' ? 'Auto' : 'Zug', f.km > 0 ? fmt.km(f.km) : '–',
-                f.privat ? 'Privat' : 'Pendeln', f.notiz,
+                f.kmStand > 0 ? fmt.zahl(f.kmStand, 0) : '', f.privat ? 'Privat' : 'Pendeln', f.notiz,
             ], bearbeiten);
 
             // Bisherige Notizen als Vorschläge, die häufigsten zuerst
@@ -1194,11 +1265,17 @@ async function firebaseStarten() {
     });
 }
 
-if (firebaseConfig.apiKey) {
+// Testmodus: index.html?lokal läuft mit Browser-Speicher statt Firebase – zum Ausprobieren,
+// ohne die echten Daten in der Cloud anzufassen
+const testmodus = new URLSearchParams(location.search).has('lokal');
+
+if (firebaseConfig.apiKey && !testmodus) {
     firebaseStarten().catch(e => {
         console.error(e);
         $('#laden').textContent = 'Firebase konnte nicht geladen werden: ' + e.message;
     });
 } else {
-    appStarten(new LokalerSpeicher(), 'Lokaler Modus – Daten nur in diesem Browser');
+    appStarten(new LokalerSpeicher(), testmodus
+        ? 'Testmodus – Daten nur in diesem Browser, nicht in Firebase'
+        : 'Lokaler Modus – Daten nur in diesem Browser');
 }

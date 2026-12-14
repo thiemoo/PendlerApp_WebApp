@@ -77,6 +77,11 @@
                     <div class="karte-wert" id="ue-vergleich"></div>
                     <div class="hinweis" id="ue-vergleich-detail"></div>
                 </div>
+                <div class="karte">
+                    <div class="karte-titel">Kilometerstand</div>
+                    <div class="karte-wert" id="ue-kmstand"></div>
+                    <div class="hinweis" id="ue-kmstand-detail"></div>
+                </div>
             </div>
             <h2>Letzte Einträge</h2>
             <ul id="ue-letzte" class="liste"></ul>
@@ -122,6 +127,12 @@
                     <label class="check"><input type="radio" name="verkehrsmittel" value="AUTO" checked> Auto</label>
                     <label class="check"><input type="radio" name="verkehrsmittel" value="ZUG"> Zug</label>
                 </span>
+                <label id="fahrt-kmstand-zeile">km-Stand am Ende
+                    <span class="zeile">
+                        <input name="kmStand" inputmode="numeric" autocomplete="off" placeholder="optional, z. B. 151608" class="kurz">
+                        <span id="kmstand-info" class="hinweis"></span>
+                    </span>
+                </label>
                 <label><span id="fahrt-km-label">Strecke (km)</span>
                     <span class="zeile">
                         <input name="km" inputmode="decimal" placeholder="Strecke in km">
@@ -141,7 +152,7 @@
             </form>
             <div class="tabelle-rahmen">
                 <table id="fahrt-tabelle" class="tabelle klickbar">
-                    <thead><tr><th>Datum</th><th>Verkehrsmittel</th><th>Strecke</th><th>Art</th><th>Notiz</th></tr></thead>
+                    <thead><tr><th>Datum</th><th>Verkehrsmittel</th><th>Strecke</th><th>km-Stand</th><th>Art</th><th>Notiz</th></tr></thead>
                     <tbody></tbody>
                 </table>
             </div>

@@ -176,6 +176,9 @@ main { min-width: 0; }
 
 .zeile { display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; }
 .zeile input { flex: 1 1 140px; }
+.zeile input.kurz { flex: 0 1 180px; }
+#kmstand-info { flex: 1 1 240px; }
+#kmstand-info.warnung { color: #b45309; }
 
 input, select, button { font: inherit; }
 
