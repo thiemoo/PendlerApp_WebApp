@@ -4,7 +4,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { FirestoreSpeicher, LokalerSpeicher } from './speicher.js';
 import {
-    Kostenrechner, Grundlage, aktuellerMonat, heute, pruefeKmStand, kmStandVorFahrt, aktuellerKmStand,
+    Kostenrechner, Grundlage, aktuellerMonat, heute, pruefeKmStand, streckeAusKmStand, aktuellerKmStand,
     tankbeleg, fahrt, ticketpreis, einstellungen as neueEinstellungen,
 } from './rechner.js';
 import * as fmt from './format.js';
@@ -230,17 +230,17 @@ ansichten.uebersicht = {
             ? ' · privat zusätzlich ' + fmt.euro(m.privatAutokosten) : '';
         $('#ue-kosten-detail').textContent = `Auto ${fmt.euro(m.autokosten)} · Ticket ${fmt.euro(m.ticketpreis)}${privatKosten}`;
 
-        // Kilometerstand: neuester eingetragener Stand; Autofahrten danach ohne km-Stand ergeben eine Schätzung
+        // Kilometerstand: nur der zuletzt eingetippte Stand – eine Hochrechnung aus Strecken wäre ungenau
         const stand = aktuellerKmStand(fahrten, belege);
         if (!stand) {
             $('#ue-kmstand').textContent = '–';
             $('#ue-kmstand-detail').textContent = 'Bei einer Autofahrt oder einem Tankbeleg eintragen';
         } else {
             $('#ue-kmstand').textContent = fmt.zahl(stand.kmStand, 0) + ' km';
-            const danach = fahrten.filter(f => f.verkehrsmittel === 'AUTO' && !(f.kmStand > 0) && f.datum > stand.datum);
-            const zusatz = danach.reduce((s, f) => s + f.km, 0);
-            $('#ue-kmstand-detail').textContent = `laut ${stand.quelle} vom ${fmt.datum(stand.datum)}` + (danach.length > 0
-                ? ` · danach ${danach.length}× Auto ohne km-Stand, also etwa ${fmt.zahl(Math.round(stand.kmStand + zusatz), 0)} km`
+            const danach = fahrten.filter(f => f.verkehrsmittel === 'AUTO' && !(f.kmStand > 0) && f.datum > stand.datum).length;
+            $('#ue-kmstand-detail').textContent = `Stand vom ${fmt.datum(stand.datum)} (${stand.quelle})` + (danach > 0
+                ? `. Seitdem ${danach} ${danach === 1 ? 'Autofahrt' : 'Autofahrten'} ohne km-Stand – `
+                  + 'bei der nächsten Fahrt den Tacho eintragen.'
                 : '');
         }
 
@@ -427,24 +427,30 @@ let fahrtUebernehmen;
         } catch {
             datum = heute();
         }
-        const start = kmStandVorFahrt(fahrten, belege, datum, bearbeitung.id);
-        const herkunft = s => `${fmt.zahl(s.kmStand, 0)} (${s.quelle} vom ${fmt.datum(s.datum)})`;
-        if (!start) {
+        const r = streckeAusKmStand(neu, fahrten, belege, datum, bearbeitung.id);
+        if (!r) {
             info.textContent = 'Noch kein früherer km-Stand – Strecke bitte diesmal selbst eintragen, ab der nächsten Fahrt rechnet die App.';
             return;
         }
-        if (neu <= start.kmStand) {
-            info.textContent = `Nicht größer als der letzte Stand ${herkunft(start)} – Tippfehler?`;
+        const { start, seitStart, km } = r;
+        const seit = `${start.quelle === 'Fahrt' ? 'der Fahrt' : 'dem Tankbeleg'} vom ${fmt.datum(start.datum)} (${fmt.zahl(start.kmStand, 0)})`;
+        const fahrtenText = n => `${n} ${n === 1 ? 'Fahrt' : 'Fahrten'}`;
+        if (seitStart <= 0) {
+            info.textContent = `Kleiner als der Stand bei ${seit} – Tippfehler?`;
             info.classList.add('warnung');
             return;
         }
-        const km = neu - start.kmStand;
-        if (fuellen) form.elements.km.value = fmt.eingabe(km, 0);
-        info.textContent = `= ${fmt.km(km)} seit ${herkunft(start)}`;
-        if (start.ohneKmStand > 0) {
-            info.textContent += ` · enthält ${start.ohneKmStand} ${start.ohneKmStand === 1 ? 'Autofahrt' : 'Autofahrten'} ohne km-Stand`;
+        if (km <= 0) {
+            info.textContent = `Seit ${seit} sind es laut Tacho ${fmt.km(seitStart)}, deine ${fahrtenText(start.ohneKmStand)} `
+                + `dazwischen haben aber schon ${fmt.km(start.kmOhneStand)} – bitte km-Stand prüfen.`;
             info.classList.add('warnung');
+            return;
         }
+        if (fuellen) form.elements.km.value = fmt.eingabe(km, Number.isInteger(km) ? 0 : 1);
+        info.textContent = start.ohneKmStand === 0
+            ? `= ${fmt.km(km)} seit ${seit}`
+            : `= ${fmt.km(km)}: laut Tacho ${fmt.km(seitStart)} seit ${seit}, `
+              + `davon ${fmt.km(start.kmOhneStand)} schon in ${fahrtenText(start.ohneKmStand)} ohne km-Stand eingetragen`;
     };
 
     form.elements.kmStand.addEventListener('input', () => kmStandAuswerten());

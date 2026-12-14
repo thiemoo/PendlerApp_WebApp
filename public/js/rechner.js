@@ -103,9 +103,22 @@ export function kmStandVorFahrt(fahrten, belege, datum, ohneId = null) {
     if (!start) return null;
     // Bei einem Tankbeleg zählen auch Autofahrten vom selben Tag: getankt wird meist unterwegs
     const nachStart = x => (start.quelle === 'Tankbeleg' ? x.datum >= start.datum : x.datum > start.datum);
-    const ohneKmStand = fahrten.filter(x => x.verkehrsmittel === 'AUTO' && !(x.kmStand > 0)
-        && (ohneId == null || x.id !== ohneId) && nachStart(x) && x.datum <= datum).length;
-    return { ...start, ohneKmStand };
+    const dazwischen = fahrten.filter(x => x.verkehrsmittel === 'AUTO' && !(x.kmStand > 0)
+        && (ohneId == null || x.id !== ohneId) && nachStart(x) && x.datum <= datum);
+    return { ...start, ohneKmStand: dazwischen.length, kmOhneStand: dazwischen.reduce((s, x) => s + x.km, 0) };
+}
+
+/**
+ * Strecke einer Fahrt aus dem km-Stand an ihrem Ende: Tacho-Differenz seit dem Ausgangspunkt minus die
+ * eingetragenen km der Autofahrten dazwischen ohne km-Stand. So ergeben alle Fahrten seit dem letzten
+ * bekannten Stand zusammen genau das, was der Tacho anzeigt.
+ * @returns {{start, seitStart: number, km: number} | null} km ≤ 0 heißt: passt nicht (Tippfehler?)
+ */
+export function streckeAusKmStand(neu, fahrten, belege, datum, ohneId = null) {
+    const start = kmStandVorFahrt(fahrten, belege, datum, ohneId);
+    if (!start) return null;
+    const seitStart = neu - start.kmStand;
+    return { start, seitStart, km: Math.round((seitStart - start.kmOhneStand) * 10) / 10 };
 }
 
 export function ticketpreis({ id = null, gueltigAb, preisEur }) {

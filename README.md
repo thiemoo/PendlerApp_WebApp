@@ -42,8 +42,9 @@ Testmodus ohne Firebase: <http://localhost:8000/?lokal> – Daten bleiben im Bro
 Statt die Strecke einzutragen, reicht der Tachostand am Ende der Fahrt. Die Strecke ist dann
 *neuer Stand − Stand am Ende der vorigen Fahrt*. Gibt es noch keine Fahrt mit km-Stand oder liegt ein Tankbeleg
 an einem späteren Tag, rechnet die App vom Tankbeleg aus. Ein Tankbeleg vom selben Tag zählt nicht, weil
-meist unterwegs getankt wird. Liegen dazwischen Autofahrten ohne km-Stand, weist die App darauf hin, denn
-deren km stecken in der Differenz mit drin. Die Übersicht zeigt den aktuellen Kilometerstand.
+meist unterwegs getankt wird. Liegen dazwischen Autofahrten ohne km-Stand, zieht die App deren eingetragene km
+ab – so ergeben alle Fahrten seit dem letzten Stand zusammen genau die Tacho-Differenz. Die Übersicht zeigt den
+zuletzt eingetragenen Kilometerstand.
 
 ## Firebase einrichten
 

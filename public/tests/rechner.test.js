@@ -3,7 +3,7 @@
 
 import {
     Kostenrechner, Grundlage, STANDARD_EINSTELLUNGEN, einstellungen, tankbeleg, fahrt, ticketpreis,
-    pruefeKmStand, kmStandVorFahrt, aktuellerKmStand, dekodierePolyline, polylineLaengeKm, luftlinieKm, nachEntfernung, koordinate,
+    pruefeKmStand, kmStandVorFahrt, streckeAusKmStand, aktuellerKmStand, dekodierePolyline, polylineLaengeKm, luftlinieKm, nachEntfernung, koordinate,
 } from '../js/rechner.js';
 import { zahlLesen, euro, datumLesen } from '../js/format.js';
 import { leseStrecke, typischeAbfahrt } from '../js/dienste.js';
@@ -365,7 +365,7 @@ test('km-Stand: nur bei Autofahrten, ganze Zahl', () => {
 
 test('km-Stand: Start ist das Ende der vorigen Fahrt', () => {
     const s = kmStandVorFahrt([autoMitStand('a', '2026-12-07', 62, 151484)], [belegAm('2026-11-16', 150759)], '2026-12-09');
-    gleich({ kmStand: 151484, datum: '2026-12-07', quelle: 'Fahrt', ohneKmStand: 0 }, s);
+    gleich({ kmStand: 151484, datum: '2026-12-07', quelle: 'Fahrt', ohneKmStand: 0, kmOhneStand: 0 }, s);
 });
 
 test('km-Stand: Tankbeleg am selben Tag liegt mitten in der Fahrt und zählt nicht', () => {
@@ -398,6 +398,18 @@ test('km-Stand: Autofahrt am Tag des Tankbelegs ohne Stand wird gezählt', () =>
     const s = kmStandVorFahrt([auto('2026-12-08', 62.1)], [belegAm('2026-12-08', 151546)], '2026-12-14');
     gleich('Tankbeleg', s.quelle);
     gleich(1, s.ohneKmStand);
+});
+
+test('Strecke aus km-Stand: Fahrten dazwischen ohne Stand werden abgezogen', () => {
+    // Tankbeleg 151.546, danach drei Fahrten mit 62 + 62 + 61 km, jetzt zeigt der Tacho 152.004
+    const fahrten = [auto('2026-12-09', 62), auto('2026-12-10', 62), auto('2026-12-11', 61)];
+    const r = streckeAusKmStand(152004, fahrten, [belegAm('2026-12-08', 151546)], '2026-12-13');
+    gleich(458, r.seitStart);
+    gleich(185, r.start.kmOhneStand);
+    gleich(273, r.km);
+    // ohne Fahrten dazwischen ist es einfach die Differenz
+    gleich(62, streckeAusKmStand(151608, [], [belegAm('2026-12-08', 151546)], '2026-12-09').km);
+    gleich(null, streckeAusKmStand(151608, [], [], '2026-12-09'));
 });
 
 test('Aktueller km-Stand: neuester Eintrag aus Fahrten und Tankbelegen', () => {
