@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Fahrtkosten-Tracker</title>
     <meta name="description" content="Was kostet Pendeln mit Auto und Deutschland-Ticket wirklich?">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚗</text></svg>">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="css/style.css">
     <script type="module" src="js/app.js"></script>
 </head>
@@ -13,6 +13,16 @@
 
 <!-- ===== Laden ===== -->
 <div id="laden" class="vollbild">Lade …</div>
+<script>
+    // Direkt von der Festplatte (file://) blockiert der Browser die Module, und die Firebase-Anmeldung geht dort nicht
+    if (location.protocol === 'file:') {
+        document.getElementById('laden').innerHTML =
+            '<div class="anmelde-karte"><h1>So startet die App</h1>' +
+            '<p>Per Doppelklick auf <b>index.html</b> kann der Browser die App nicht laden.</p>' +
+            '<p>Bitte im Ordner <b>PendlerApp_WebApp</b> die Datei <b>App starten.bat</b> doppelklicken. ' +
+            'Sie öffnet die App unter <b>http://localhost:8000</b>.</p></div>';
+    }
+</script>
 
 <!-- ===== Anmeldung (nur mit Firebase) ===== -->
 <div id="anmeldung" class="vollbild" hidden>

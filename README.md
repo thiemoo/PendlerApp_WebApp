@@ -18,12 +18,18 @@ solange kein Firebase-Projekt eingetragen ist, nur im Browser.
 
 ## Lokal starten
 
+Unter Windows **`App starten.bat`** doppelklicken: startet einen kleinen Webserver und öffnet
+<http://localhost:8000>. Zum Beenden das Fenster „Fahrtkosten-Tracker Server“ schließen.
+Voraussetzung ist Python (<https://www.python.org>).
+
+Oder von Hand:
+
 ```powershell
 py -m http.server 8000 --directory public
 ```
 
-Dann <http://localhost:8000> öffnen. Ein Webserver ist nötig, weil der Browser JavaScript-Module nicht direkt
-von der Festplatte (`file://`) lädt. In VS Code geht auch die Erweiterung „Live Server“ (Rechtsklick auf
+`public/index.html` per Doppelklick zu öffnen funktioniert nicht: Von der Festplatte (`file://`) lädt der Browser
+keine JavaScript-Module, und die Firebase-Anmeldung braucht eine Webadresse. In VS Code geht auch die Erweiterung „Live Server“ (Rechtsklick auf
 `public/index.html` → „Open with Live Server“).
 
 Tests der Rechenlogik: <http://localhost:8000/tests/>

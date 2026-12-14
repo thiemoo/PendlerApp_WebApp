@@ -104,7 +104,7 @@ function auswahlAufheben(tabelle) {
 // ---------- Datumsfelder im europäischen Format ----------
 //
 // <input type="date"> zeigt das Datum je nach Browsersprache (z. B. MM/DD/YYYY bei englischem Browser).
-// Deshalb sind die Felder Textfelder mit „TT.MM.JJJJ“; der 📅-Knopf öffnet trotzdem den Kalender des Browsers.
+// Deshalb sind die Felder Textfelder mit „TT.MM.JJJJ“; der Kalender-Knopf öffnet trotzdem den Kalender des Browsers.
 
 function datumsfeldEinrichten(feld) {
     feld.placeholder = 'TT.MM.JJJJ';
@@ -119,7 +119,10 @@ function datumsfeldEinrichten(feld) {
     kalender.setAttribute('aria-hidden', 'true');
     const knopf = document.createElement('button');
     knopf.type = 'button';
-    knopf.textContent = '📅';
+    knopf.className = 'kalender-knopf';
+    knopf.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" '
+        + 'stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/>'
+        + '<path d="M3 10h18M8 3v4M16 3v4"/></svg>';
     knopf.title = 'Kalender öffnen';
     feld.replaceWith(huelle);
     huelle.append(feld, kalender, knopf);

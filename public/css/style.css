@@ -172,7 +172,7 @@ main { min-width: 0; }
     opacity: 0;
     pointer-events: none;
 }
-.datum-feld button { padding: 4px 8px; }
+.datum-feld button { padding: 4px 8px; display: inline-flex; align-items: center; color: var(--text-leise); }
 
 .zeile { display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; }
 .zeile input { flex: 1 1 140px; }
