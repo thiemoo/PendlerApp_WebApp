@@ -32,6 +32,24 @@ export function datum(d) {
     return `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
 }
 
+/**
+ * Liest ein Datum im europäischen Format „TT.MM.JJJJ“ (auch „4.11.26“ oder „04.11.2026“) und liefert „JJJJ-MM-TT“.
+ * Wirft Error, wenn das Feld leer ist oder es den Tag nicht gibt (z. B. 31.02.).
+ */
+export function datumLesen(text, name = 'Datum') {
+    const t = (text ?? '').trim();
+    if (t === '') throw new Error(name + ' fehlt');
+    const m = /^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(t);
+    if (!m) throw new Error(`${name} bitte als TT.MM.JJJJ eingeben, z. B. 04.11.2026`);
+    const tag = Number(m[1]), monat = Number(m[2]);
+    const jahr = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    const d = new Date(Date.UTC(jahr, monat - 1, tag));
+    if (d.getUTCFullYear() !== jahr || d.getUTCMonth() !== monat - 1 || d.getUTCDate() !== tag) {
+        throw new Error(`${name}: den ${t} gibt es nicht`);
+    }
+    return `${jahr}-${String(monat).padStart(2, '0')}-${String(tag).padStart(2, '0')}`;
+}
+
 /** „2026-11“ → „November 2026“ */
 export function monat(m) {
     return `${MONATSNAMEN[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;

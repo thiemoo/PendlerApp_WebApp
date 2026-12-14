@@ -79,7 +79,7 @@
                 Ab zwei Volltankungen rechnet die App Verbrauch und Kosten pro km genau (von Volltankung zu Volltankung),
                 vorher ist es eine Schätzung, die mit jedem Beleg genauer wird.</p>
             <form id="beleg-form" class="formular" novalidate>
-                <label>Datum <input type="date" name="datum" required></label>
+                <label>Datum <input name="datum" data-datum></label>
                 <label>Betrag (€) <input name="betrag" inputmode="decimal" placeholder="z. B. 72,40"></label>
                 <label>Liter <input name="liter" inputmode="decimal" placeholder="z. B. 41,3"></label>
                 <label>km-Stand <input name="kmStand" inputmode="numeric" placeholder="z. B. 58210"></label>
@@ -106,7 +106,7 @@
                 die km zeigen aber, was es pro km kostet. Für „nur Auto“ zählt jede Pendel-Zugfahrt mit der Standardstrecke
                 (Straße). Fahrten, die nichts mit dem Pendeln zu tun haben, als „Privatfahrt“ markieren.</p>
             <form id="fahrt-form" class="formular" novalidate>
-                <label>Datum <input type="date" name="datum" required></label>
+                <label>Datum <input name="datum" data-datum></label>
                 <span id="vm-label">Verkehrsmittel</span>
                 <span class="zeile" role="radiogroup" aria-labelledby="vm-label">
                     <label class="check"><input type="radio" name="verkehrsmittel" value="AUTO" checked> Auto</label>
@@ -184,7 +184,7 @@
             <p class="hinweis">Das Ticket zählt jeden Monat voll. Für jeden Monat gilt der Preis, der damals gültig war –
                 bei Preisänderung einfach einen neuen Eintrag mit neuem Gültig-ab-Datum anlegen.</p>
             <form id="preis-form" class="formular" novalidate>
-                <label>Gültig ab <input type="date" name="gueltigAb" required></label>
+                <label>Gültig ab <input name="gueltigAb" data-datum></label>
                 <label>Preis pro Monat (€) <input name="preis" inputmode="decimal" placeholder="z. B. 63,00"></label>
                 <div class="knopfreihe">
                     <button type="submit" class="primaer" name="speichern">Preis speichern</button>

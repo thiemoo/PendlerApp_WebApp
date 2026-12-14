@@ -5,7 +5,7 @@ import {
     Kostenrechner, Grundlage, STANDARD_EINSTELLUNGEN, einstellungen, tankbeleg, fahrt, ticketpreis,
     pruefeKmStand, dekodierePolyline, polylineLaengeKm, luftlinieKm, nachEntfernung, koordinate,
 } from '../js/rechner.js';
-import { zahlLesen, euro } from '../js/format.js';
+import { zahlLesen, euro, datumLesen } from '../js/format.js';
 import { leseStrecke, typischeAbfahrt } from '../js/dienste.js';
 
 const tests = [];
@@ -360,6 +360,17 @@ test('Zahlen mit Komma oder Punkt', () => {
     wirft(() => zahlLesen('', 'x'));
     wirft(() => zahlLesen('abc', 'x'));
     gleich('43,00 €', euro(43).replace(/\s/g, ' '));
+});
+
+
+test('Datum im europäischen Format', () => {
+    gleich('2026-11-04', datumLesen('04.11.2026'));
+    gleich('2026-11-04', datumLesen('4.11.26'));
+    gleich('2024-02-29', datumLesen('29.02.2024'));
+    wirft(() => datumLesen('31.02.2026'));
+    wirft(() => datumLesen('2026-11-04'));
+    wirft(() => datumLesen('11/04/2026'));
+    wirft(() => datumLesen(''));
 });
 
 test('Transitous-Antwort: Fußwege zählen nicht', () => {

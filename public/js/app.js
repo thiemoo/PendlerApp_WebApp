@@ -88,6 +88,62 @@ function auswahlAufheben(tabelle) {
     $$('tr.gewaehlt', tabelle).forEach(t => t.classList.remove('gewaehlt'));
 }
 
+// ---------- Datumsfelder im europäischen Format ----------
+//
+// <input type="date"> zeigt das Datum je nach Browsersprache (z. B. MM/DD/YYYY bei englischem Browser).
+// Deshalb sind die Felder Textfelder mit „TT.MM.JJJJ“; der 📅-Knopf öffnet trotzdem den Kalender des Browsers.
+
+function datumsfeldEinrichten(feld) {
+    feld.placeholder = 'TT.MM.JJJJ';
+    feld.inputMode = 'numeric';
+    feld.autocomplete = 'off';
+    feld.maxLength = 10;
+    const huelle = document.createElement('span');
+    huelle.className = 'datum-feld';
+    const kalender = document.createElement('input');
+    kalender.type = 'date';
+    kalender.tabIndex = -1;
+    kalender.setAttribute('aria-hidden', 'true');
+    const knopf = document.createElement('button');
+    knopf.type = 'button';
+    knopf.textContent = '📅';
+    knopf.title = 'Kalender öffnen';
+    feld.replaceWith(huelle);
+    huelle.append(feld, kalender, knopf);
+
+    knopf.addEventListener('click', () => {
+        try {
+            kalender.value = fmt.datumLesen(feld.value);
+        } catch {
+            kalender.value = heute();
+        }
+        try {
+            kalender.showPicker();
+        } catch {
+            kalender.focus(); // ältere Browser ohne showPicker
+        }
+    });
+    kalender.addEventListener('change', () => {
+        if (kalender.value) feld.value = fmt.datum(kalender.value);
+        feld.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    // Beim Verlassen „4.11.26“ zu „04.11.2026“ vervollständigen
+    feld.addEventListener('blur', () => {
+        try {
+            feld.value = fmt.datum(fmt.datumLesen(feld.value));
+        } catch {
+            // ungültig lassen – die Meldung kommt beim Speichern
+        }
+    });
+}
+
+$$('input[data-datum]').forEach(datumsfeldEinrichten);
+
+/** Setzt ein Datumsfeld auf „JJJJ-MM-TT“ (Anzeige als TT.MM.JJJJ). */
+function datumSetzen(feld, iso) {
+    feld.value = iso ? fmt.datum(iso) : '';
+}
+
 /** Gemeinsames Verhalten der Formulare mit „Speichern / Neu / Löschen“. */
 class Bearbeitung {
     constructor(form, speichernText) {
@@ -243,13 +299,13 @@ function autokostenUnbekanntHinweis(rechner) {
         const voll = form.elements.vollgetankt.checked;
         form.reset();
         form.elements.vollgetankt.checked = voll; // nächster Beleg: zuletzt gewählte Füllung
-        form.elements.datum.value = heute();
+        datumSetzen(form.elements.datum, heute());
         auswahlAufheben(tabelle);
     };
 
     const bearbeiten = b => {
         bearbeitung.bearbeiten(b.id);
-        form.elements.datum.value = b.datum;
+        datumSetzen(form.elements.datum, b.datum);
         form.elements.betrag.value = fmt.eingabe(b.betragEur, 2);
         form.elements.liter.value = fmt.eingabe(b.liter, 2);
         form.elements.kmStand.value = String(b.kmStand);
@@ -261,7 +317,7 @@ function autokostenUnbekanntHinweis(rechner) {
         sicher(async () => {
             const b = tankbeleg({
                 id: bearbeitung.id,
-                datum: form.elements.datum.value,
+                datum: fmt.datumLesen(form.elements.datum.value),
                 betragEur: fmt.zahlLesen(form.elements.betrag.value, 'Betrag'),
                 liter: fmt.zahlLesen(form.elements.liter.value, 'Liter'),
                 kmStand: fmt.ganzzahlLesen(form.elements.kmStand.value, 'km-Stand'),
@@ -290,7 +346,7 @@ function autokostenUnbekanntHinweis(rechner) {
     ansichten.tankbeleg = {
         async aktualisieren() {
             belege = await repo.alleTankbelege();
-            if (bearbeitung.id === null && !form.elements.datum.value) form.elements.datum.value = heute();
+            if (bearbeitung.id === null && !form.elements.datum.value) datumSetzen(form.elements.datum, heute());
             tabelleFuellen(tabelle, belege, b => [
                 fmt.datum(b.datum), fmt.euro(b.betragEur), fmt.zahl(b.liter, 2), fmt.zahl(b.betragEur / b.liter, 3),
                 fmt.zahl(b.kmStand, 0), b.vollgetankt ? 'voll' : 'teil',
@@ -337,7 +393,7 @@ let fahrtUebernehmen;
 
     const leeren = () => {
         bearbeitung.leeren();
-        form.elements.datum.value = heute();
+        datumSetzen(form.elements.datum, heute());
         kmVorbelegen();
         form.elements.notiz.value = '';
         form.elements.privat.checked = false; // die meisten Fahrten sind Pendelfahrten
@@ -347,7 +403,7 @@ let fahrtUebernehmen;
     const bearbeiten = f => {
         bearbeitung.bearbeiten(f.id);
         bearbeitung.erstellt = f.erstellt;
-        form.elements.datum.value = f.datum;
+        datumSetzen(form.elements.datum, f.datum);
         form.elements.verkehrsmittel.value = f.verkehrsmittel;
         verkehrsmittelAnzeigen();
         form.elements.km.value = f.km > 0 ? fmt.eingabe(f.km, 1) : '';
@@ -369,7 +425,7 @@ let fahrtUebernehmen;
                 : fmt.zahlLesen(form.elements.km.value, 'Strecke');
             await repo.speichereFahrt(fahrt({
                 id: bearbeitung.id,
-                datum: form.elements.datum.value,
+                datum: fmt.datumLesen(form.elements.datum.value),
                 verkehrsmittel: vm, km: strecke,
                 notiz: form.elements.notiz.value,
                 privat: form.elements.privat.checked,
@@ -401,7 +457,7 @@ let fahrtUebernehmen;
         async aktualisieren() {
             [fahrten, einst] = await Promise.all([repo.alleFahrten(), repo.ladeEinstellungen()]);
             if (bearbeitung.id === null) {
-                if (!form.elements.datum.value) form.elements.datum.value = heute();
+                if (!form.elements.datum.value) datumSetzen(form.elements.datum, heute());
                 kmVorbelegen();
             }
             verkehrsmittelAnzeigen();
@@ -592,7 +648,7 @@ function schoeneSchrittweite(roh) {
 
     const preisLeeren = () => {
         bearbeitung.leeren();
-        preisForm.elements.gueltigAb.value = erstesDesMonats();
+        datumSetzen(preisForm.elements.gueltigAb, erstesDesMonats());
         preisForm.elements.preis.value = '';
         auswahlAufheben(preisTabelle);
     };
@@ -602,7 +658,7 @@ function schoeneSchrittweite(roh) {
         sicher(async () => {
             await repo.speichereTicketpreis(ticketpreis({
                 id: bearbeitung.id,
-                gueltigAb: preisForm.elements.gueltigAb.value,
+                gueltigAb: fmt.datumLesen(preisForm.elements.gueltigAb.value, 'Gültig ab'),
                 preisEur: fmt.zahlLesen(preisForm.elements.preis.value, 'Preis'),
             }));
             preisLeeren();
@@ -661,10 +717,10 @@ function schoeneSchrittweite(roh) {
     ansichten.einstellungen = {
         async aktualisieren() {
             const [preise, orte, e] = await Promise.all([repo.alleTicketpreise(), repo.alleOrte(), repo.ladeEinstellungen()]);
-            if (bearbeitung.id === null && !preisForm.elements.gueltigAb.value) preisForm.elements.gueltigAb.value = erstesDesMonats();
+            if (bearbeitung.id === null && !preisForm.elements.gueltigAb.value) datumSetzen(preisForm.elements.gueltigAb, erstesDesMonats());
             tabelleFuellen(preisTabelle, preise, p => [fmt.datum(p.gueltigAb), fmt.euro(p.preisEur)], p => {
                 bearbeitung.bearbeiten(p.id);
-                preisForm.elements.gueltigAb.value = p.gueltigAb;
+                datumSetzen(preisForm.elements.gueltigAb, p.gueltigAb);
                 preisForm.elements.preis.value = fmt.eingabe(p.preisEur, 2);
             });
             tabelleFuellen($('#orte-tabelle'), orte, o => {
