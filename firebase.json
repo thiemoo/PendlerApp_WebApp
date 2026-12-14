@@ -1,0 +1,9 @@
+{
+  "hosting": {
+    "public": "public",
+    "ignore": ["tests/**", "**/.*"]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

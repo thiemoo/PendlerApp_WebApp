@@ -1,0 +1,364 @@
+/* Fahrtkosten-Tracker – gleiche Optik wie die Desktop-App (style.css in JavaFX) */
+
+:root {
+    --hintergrund: #f6f7f9;
+    --flaeche: #ffffff;
+    --rand: #e5e7eb;
+    --text: #111827;
+    --text-leise: #6b7280;
+    --leiste: #1f2a37;
+    --leiste-hover: #2d3b4c;
+    --leiste-text: #cbd5e1;
+    --blau: #3b82f6;
+    --blau-dunkel: #2563eb;
+    --rot: #b91c1c;
+    --radius: 10px;
+    /* Diagrammfarben: Tatsächlich, Nur Auto, Nur Zug */
+    --reihe-1: #3b82f6;
+    --reihe-2: #f59e0b;
+    --reihe-3: #10b981;
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html, body { margin: 0; height: 100%; }
+
+body {
+    font-family: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+    font-size: 14px;
+    background: var(--hintergrund);
+    color: var(--text);
+}
+
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 16px; margin: 10px 0 0; }
+
+.hinweis { color: var(--text-leise); margin: 0; line-height: 1.45; }
+.hinweis.klein { font-size: 12px; }
+.fehler { color: var(--rot); margin: 0; min-height: 1em; }
+.mehrzeilig { white-space: pre-line; line-height: 1.45; }
+
+/* ---------- Grundgerüst ---------- */
+
+.vollbild {
+    min-height: 100%;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    color: var(--text-leise);
+}
+
+#app {
+    display: grid;
+    grid-template-columns: 190px 1fr;
+    min-height: 100%;
+}
+
+.seitenleiste {
+    background: var(--leiste);
+    padding: 18px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+}
+
+.app-titel {
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 0 8px 16px;
+}
+
+.nav-knopf {
+    background: transparent;
+    border: 0;
+    color: var(--leiste-text);
+    text-align: left;
+    padding: 9px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+}
+
+.seitenleiste .nav-knopf:hover { background: var(--leiste-hover); }
+.seitenleiste .nav-knopf.aktiv { background: var(--blau); color: white; }
+
+.konto {
+    margin-top: auto;
+    padding: 8px;
+    color: var(--leiste-text);
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    word-break: break-all;
+}
+
+main { min-width: 0; }
+
+.seite {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 1200px;
+}
+
+.kopf {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+/* ---------- Karten ---------- */
+
+.karten {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.karte {
+    background: var(--flaeche);
+    border: 1px solid var(--rand);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 180px;
+    flex: 1 1 220px;
+}
+
+.karte-titel { color: var(--text-leise); font-size: 12px; }
+.karte-wert { font-size: 22px; font-weight: bold; }
+
+/* ---------- Formulare ---------- */
+
+.formular {
+    background: var(--flaeche);
+    border: 1px solid var(--rand);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 560px);
+    gap: 8px 12px;
+    align-items: center;
+}
+
+/* Beschriftung links, Feld rechts – ohne zusätzliche Elemente im HTML */
+.formular > label:not(.check) { display: contents; }
+.formular > .check,
+.formular > .knopfreihe,
+.formular > .hinweis,
+.formular > select { grid-column: 2; }
+
+.zeile { display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; }
+.zeile input { flex: 1 1 140px; }
+
+input, select, button { font: inherit; }
+
+input:not([type=checkbox]):not([type=radio]), select {
+    padding: 6px 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: white;
+    color: var(--text);
+    min-width: 0;
+    width: 100%;
+}
+
+input:focus, select:focus, button:focus-visible {
+    outline: 2px solid var(--blau);
+    outline-offset: 1px;
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+button {
+    padding: 6px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: white;
+    color: #374151;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+button:hover:not(:disabled) { background: #f1f5f9; }
+button:disabled { opacity: .5; cursor: default; }
+button.primaer { background: var(--blau); border-color: var(--blau); color: white; }
+button.primaer:hover:not(:disabled) { background: var(--blau-dunkel); }
+button.gefahr { color: var(--rot); }
+button.link { border: 0; background: none; padding: 0; color: var(--blau); text-align: left; }
+button.link.hell { color: var(--leiste-text); text-decoration: underline; }
+button.klein { padding: 2px 8px; }
+
+.knopfreihe {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.knopfreihe.ende { justify-content: flex-end; }
+.luecke { flex: 1; }
+
+/* Umschalter „Nur Pendeln | Mit Privatfahrten“ */
+.umschalter { display: inline-flex; }
+.umschalter button { border-radius: 0; }
+.umschalter button:first-child { border-radius: 6px 0 0 6px; }
+.umschalter button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.umschalter button.aktiv { background: var(--blau); border-color: var(--blau); color: white; }
+
+/* ---------- Tabellen und Listen ---------- */
+
+.tabelle-rahmen {
+    background: var(--flaeche);
+    border: 1px solid var(--rand);
+    border-radius: var(--radius);
+    overflow: auto;
+    max-height: 520px;
+}
+
+.tabelle-rahmen.klein { max-height: 240px; }
+
+.tabelle {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.tabelle th, .tabelle td {
+    padding: 7px 10px;
+    text-align: left;
+    border-bottom: 1px solid #f1f2f4;
+    white-space: nowrap;
+}
+
+.tabelle th {
+    position: sticky;
+    top: 0;
+    background: #f9fafb;
+    font-weight: 600;
+    color: #374151;
+    border-bottom-color: var(--rand);
+}
+
+.tabelle td.leer { color: var(--text-leise); text-align: center; padding: 18px; }
+.tabelle.klickbar tbody tr:not(.leer-zeile) { cursor: pointer; }
+.tabelle.klickbar tbody tr:not(.leer-zeile):hover { background: #f1f5f9; }
+.tabelle tbody tr.gewaehlt { background: #dbeafe !important; }
+
+.liste {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--flaeche);
+    border: 1px solid var(--rand);
+    border-radius: var(--radius);
+}
+
+.liste li { padding: 8px 12px; border-bottom: 1px solid #f1f2f4; }
+.liste li:last-child { border-bottom: 0; }
+.liste .art { display: inline-block; min-width: 96px; color: var(--text-leise); }
+.liste .datum { display: inline-block; min-width: 90px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Diagramm ---------- */
+
+.diagramm-karte { padding: 14px; }
+#aw-diagramm svg { width: 100%; height: auto; display: block; }
+#aw-diagramm .achse { stroke: #d1d5db; }
+#aw-diagramm .gitter { stroke: #f1f2f4; }
+#aw-diagramm text { fill: var(--text-leise); font-size: 11px; }
+.legende { display: flex; gap: 16px; justify-content: center; font-size: 12px; color: var(--text-leise); margin-top: 6px; }
+.legende span::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 5px;
+    background: var(--farbe);
+}
+
+/* ---------- Dialoge ---------- */
+
+.dialog {
+    border: 1px solid var(--rand);
+    border-radius: 12px;
+    padding: 0;
+    width: min(720px, calc(100vw - 24px));
+    max-height: calc(100vh - 24px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .2);
+}
+
+.dialog.breit { width: min(860px, calc(100vw - 24px)); }
+.dialog.schmal { width: min(480px, calc(100vw - 24px)); }
+.dialog::backdrop { background: rgba(15, 23, 42, .45); }
+.dialog > form { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+
+.stationen {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.station { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 8px; align-items: center; }
+.station .nummer { font-weight: bold; }
+.station .treffer-zeile { grid-column: 2 / -1; display: flex; gap: 8px; align-items: center; }
+.station .treffer-zeile select { flex: 1; }
+.station .abschnitt { color: var(--text-leise); white-space: nowrap; min-width: 80px; }
+
+/* ---------- Anmeldung ---------- */
+
+.anmelde-karte {
+    background: var(--flaeche);
+    border: 1px solid var(--rand);
+    border-radius: 12px;
+    padding: 28px;
+    width: min(400px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--text);
+}
+
+.anmelde-karte label { display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- Schmale Bildschirme (Handy) ---------- */
+
+@media (max-width: 760px) {
+    #app { grid-template-columns: 1fr; }
+
+    .seitenleiste {
+        flex-direction: row;
+        height: auto;
+        padding: 8px;
+        overflow-x: auto;
+        z-index: 10;
+    }
+
+    .app-titel, .konto { display: none; }
+    .nav-knopf { white-space: nowrap; }
+    .seite { padding: 16px; }
+
+    .formular { grid-template-columns: 1fr; }
+    .formular > * { grid-column: 1 !important; }
+
+    .station { grid-template-columns: 22px 1fr auto auto; }
+}

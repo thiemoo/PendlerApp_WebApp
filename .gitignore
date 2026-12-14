@@ -1,0 +1,7 @@
+# Firebase CLI (Zwischenspeicher, Logs)
+.firebase/
+*-debug.log
+
+# Editoren
+.idea/
+.vscode/
