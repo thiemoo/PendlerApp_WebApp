@@ -1,0 +1,89 @@
+# Fahrtkosten-Tracker – Entwicklung
+
+Web-Version der Desktop-App [PendlerApp](https://github.com/thiemoo/PendlerApp): HTML, CSS und JavaScript ohne
+Build-Schritt. Daten liegen in **Firebase** (Cloud Firestore, Anmeldung mit E-Mail und Passwort). Solange in
+`public/js/firebase-config.js` kein Projekt eingetragen ist, bleiben sie im Browser (localStorage).
+
+## Lokal starten
+
+`App starten.bat` oder von Hand:
+
+```powershell
+py -m http.server 8000 --directory public
+```
+
+Ein Webserver ist nötig, weil der Browser von `file://` keine JavaScript-Module lädt und die Firebase-Anmeldung
+eine Webadresse braucht.
+
+- Tests der Rechenlogik: <http://localhost:8000/tests/>
+- Testmodus ohne Firebase: <http://localhost:8000/?lokal> – Daten nur im Browser, die Cloud-Daten bleiben unberührt
+
+## Firebase einrichten
+
+1. In der [Firebase-Konsole](https://console.firebase.google.com) ein Projekt anlegen.
+2. **Authentication** → *Sign-in method* → **E-Mail-Adresse/Passwort** aktivieren.
+3. **Firestore Database** → Datenbank erstellen (Standort z. B. `eur3`), im Produktionsmodus.
+4. Unter **Firestore → Regeln** den Inhalt von [`firestore.rules`](firestore.rules) einfügen und veröffentlichen:
+   jeder Benutzer sieht nur seine eigenen Daten.
+5. **Projekteinstellungen** → *Meine Apps* → Web-App (`</>`) hinzufügen → die angezeigte `firebaseConfig`
+   in [`public/js/firebase-config.js`](public/js/firebase-config.js) eintragen.
+
+Die Werte in `firebase-config.js` sind nicht geheim; geschützt werden die Daten durch die Regeln und die Anmeldung.
+
+### Datenaufbau in Firestore
+
+Gleich nutzbar für eine spätere Android-App (Datum immer als Text `JJJJ-MM-TT`):
+
+```
+users/{uid}                    { einstellungen: { standardstreckeKm, fixkostenAutoEurMonat,
+                                   verbrauchBordcomputerL100, spritpreisEurProLiter, ticketLaeuftSowieso } }
+users/{uid}/tankbelege/{id}    { datum, betragEur, liter, kmStand, vollgetankt }
+users/{uid}/fahrten/{id}       { datum, verkehrsmittel: "AUTO" | "ZUG", km, notiz, privat, erstellt,
+                                 kmStand }   // kmStand: Tacho am Ende der Fahrt oder null
+users/{uid}/ticketpreise/{id}  { gueltigAb, preisEur }
+users/{uid}/orte/{id}          { name, adresse, lat, lon }
+```
+
+## Online stellen (Firebase Hosting)
+
+Einmalig die [Firebase CLI](https://firebase.google.com/docs/cli) installieren, dann im Projektordner:
+
+```powershell
+firebase login
+firebase deploy
+```
+
+[`firebase.json`](firebase.json) veröffentlicht den Ordner `public` und die Firestore-Regeln;
+`.firebaserc` wählt das Projekt `pendlerapp-webapp-55209`.
+
+## So wird gerechnet
+
+- **Verbrauch:** von Volltankung zu Volltankung, sobald es zwei gibt; vorher der Bordcomputer-Wert aus den
+  Einstellungen, sonst eine Schätzung über alle Belege.
+- **Auto pro km** = Verbrauch × Spritpreis des jeweiligen Monats.
+- **Tatsächlich** = Auto-km × €/km + Ticketpreis. **Nur Zug** = Ticketpreis.
+  **Nur Auto** = alle Pendelfahrten mit dem Auto (Zugfahrten mit der Standardstrecke), plus Ticket, wenn es
+  sowieso läuft (Semesterticket).
+- **Ticket lohnt sich** ab Ticketpreis ÷ Kosten einer Autofahrt Zugfahrten im Monat.
+
+### km-Stand bei Autofahrten
+
+Strecke = neuer Stand − Stand am Ende der vorigen Fahrt mit km-Stand. Gibt es keine solche Fahrt oder liegt ein
+Tankbeleg an einem späteren Tag, zählt der Tankbeleg. Ein Tankbeleg vom selben Tag zählt nicht, weil meist
+unterwegs getankt wird. Autofahrten dazwischen ohne km-Stand werden abgezogen, damit alle Fahrten zusammen genau
+die Tacho-Differenz ergeben.
+
+## Aufbau
+
+| Datei                          | Inhalt                                                                   |
+|--------------------------------|--------------------------------------------------------------------------|
+| `public/index.html`            | alle Ansichten und Dialoge                                               |
+| `public/css/style.css`         | Aussehen, auch fürs Handy                                                |
+| `public/js/rechner.js`         | Rechenlogik (Kostenrechner, Monatsauswertung, km-Stand)                  |
+| `public/js/speicher.js`        | Datenzugriff: Firestore oder localStorage                                |
+| `public/js/dienste.js`         | OpenStreetMap (Ortssuche, Autostrecke) und Transitous (Bahnstrecke)      |
+| `public/js/format.js`          | Zahlen, Beträge, Datum auf Deutsch                                       |
+| `public/js/app.js`             | Oberfläche, Navigation, Anmeldung                                        |
+| `public/js/firebase-config.js` | Zugangsdaten des Firebase-Projekts                                       |
+| `public/tests/`                | Tests der Rechenlogik (im Browser öffnen)                                |
+| `firestore.rules`              | Sicherheitsregeln: jeder Benutzer nur seine Daten                        |
