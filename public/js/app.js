@@ -50,8 +50,21 @@ async function sicher(aktion) {
         await aktion();
     } catch (e) {
         console.error(e);
-        await meldung(e.message ?? String(e));
+        const firebase = firestoreFehler(e);
+        await (firebase ? meldung(firebase, 'Speichern nicht möglich') : meldung(e.message ?? String(e)));
     }
+}
+
+/** Fehler von Firestore in verständliche Sätze übersetzen; null bei anderen Fehlern. */
+function firestoreFehler(e) {
+    return {
+        'permission-denied': 'Firestore verweigert den Zugriff. Wahrscheinlich sind die Sicherheitsregeln noch nicht '
+            + 'eingerichtet: in der Firebase-Konsole unter Firestore Database → Regeln den Inhalt von firestore.rules '
+            + 'einfügen und veröffentlichen.',
+        'unavailable': 'Firestore ist gerade nicht erreichbar – besteht eine Internetverbindung?',
+        'unauthenticated': 'Die Anmeldung ist abgelaufen – bitte neu anmelden.',
+        'not-found': 'In diesem Firebase-Projekt gibt es noch keine Firestore-Datenbank.',
+    }[e?.code] ?? null;
 }
 
 // =====================================================================
