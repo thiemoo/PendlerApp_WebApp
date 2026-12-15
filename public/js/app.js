@@ -193,6 +193,7 @@ async function zeige(name) {
     $$('.nav-knopf').forEach(k => k.classList.toggle('aktiv', k.dataset.ansicht === name));
     $$('main > .seite').forEach(s => (s.hidden = s.id !== name));
     if (location.hash !== '#' + name) history.pushState(null, '', '#' + name);
+    window.scrollTo(0, 0);
     await sicher(() => ansichten[name].aktualisieren());
 }
 
@@ -206,7 +207,17 @@ window.addEventListener('hashchange', () => {
 // Übersicht
 // =====================================================================
 
-const LETZTE_EINTRAEGE = 10;
+const LETZTE_EINTRAEGE = 8;
+
+/** Symbole für die Liste „Zuletzt“, dieselben wie in Navigation und Fahrt-Kacheln. */
+const svg = inner => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" `
+    + `stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const SYMBOLE = {
+    auto: svg('<path d="M3 16v-3.2l2.1-5A2 2 0 0 1 7 6.5h10a2 2 0 0 1 1.9 1.3l2.1 5V16a1 1 0 0 1-1 1h-1.2M6.2 17H4a1 1 0 0 1-1-1'
+        + 'M9.8 17h4.4M3.5 12.5h17"/><circle cx="8" cy="17" r="1.8"/><circle cx="16" cy="17" r="1.8"/>'),
+    zug: svg('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10.5h14M8.5 21l2-4M15.5 21l-2-4"/>'),
+    tank: svg('<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V8l-3-3"/>'),
+};
 
 /**
  * Wert als Spanne „von – bis“: `wert` wird für beide Rechnungen ausgewertet (Verbrauch aus Tankbelegen und
@@ -233,7 +244,7 @@ ansichten.uebersicht = {
         const m = rechner.auswerten(monat);
         const [a, b] = auswertungen(rechner, kostenspanne(belege, fahrten, preise, einst), monat);
 
-        $('#uebersicht-titel').textContent = 'Übersicht – ' + fmt.monat(monat);
+        $('#uebersicht-titel').textContent = fmt.monat(monat);
         let hinweis = '';
         if (!m.autokostenBekannt && m.gesamtFahrten() > 0) {
             hinweis = autokostenUnbekanntHinweis(rechner);
@@ -265,9 +276,11 @@ ansichten.uebersicht = {
         const privatFahrten = m.privatFahrten() > 0 ? ` · dazu ${m.privatFahrten()}× privat` : '';
         if (m.gesamtFahrten() === 0) {
             $('#ue-anteil').textContent = '–';
+            $('#ue-anteil-balken').style.width = '0%';
             $('#ue-anteil-detail').textContent = 'Noch keine Pendelfahrten in diesem Monat' + privatFahrten;
         } else {
             $('#ue-anteil').textContent = `${fmt.prozent(m.anteilAutoFahrten())} / ${fmt.prozent(1 - m.anteilAutoFahrten())}`;
+            $('#ue-anteil-balken').style.width = (m.anteilAutoFahrten() * 100) + '%';
             $('#ue-anteil-detail').textContent = `${m.autoFahrten}× Auto (${fmt.km(m.autoKm)}) · ${m.zugFahrten}× Zug${privatFahrten}`;
         }
 
@@ -275,21 +288,24 @@ ansichten.uebersicht = {
 
         const eintraege = [
             ...belege.map(b => ({
-                datum: b.datum, sort: b.kmStand, art: 'Tankbeleg',
-                text: `${fmt.euro(b.betragEur)} · ${fmt.zahl(b.liter, 2)} l · km-Stand ${fmt.zahl(b.kmStand, 0)}`,
+                datum: b.datum, sort: b.kmStand, art: 'tank', titel: 'Getankt',
+                text: `${fmt.zahl(b.liter, 2)} l · km-Stand ${fmt.zahl(b.kmStand, 0)}`, wert: fmt.euro(b.betragEur),
             })),
             ...fahrten.map(f => ({
-                datum: f.datum, sort: f.erstellt ?? 0, art: f.privat ? 'Privatfahrt' : 'Fahrt',
-                text: (f.verkehrsmittel === 'AUTO' ? 'Auto' : 'Zug') + (f.km > 0 ? ' · ' + fmt.km(f.km) : '')
-                    + (f.kmStand > 0 ? ' · km-Stand ' + fmt.zahl(f.kmStand, 0) : '')
-                    + (f.notiz ? ` · „${f.notiz}“` : ''),
+                datum: f.datum, sort: f.erstellt ?? 0, art: f.verkehrsmittel === 'AUTO' ? 'auto' : 'zug',
+                titel: f.notiz || (f.verkehrsmittel === 'AUTO' ? 'Autofahrt' : 'Zugfahrt'),
+                text: (f.verkehrsmittel === 'AUTO' ? 'Auto' : 'Zug') + (f.privat ? ' · privat' : '')
+                    + (f.kmStand > 0 ? ' · km-Stand ' + fmt.zahl(f.kmStand, 0) : ''),
+                wert: f.km > 0 ? fmt.km(f.km) : '',
             })),
         ].sort((a, b) => b.datum.localeCompare(a.datum) || b.sort - a.sort).slice(0, LETZTE_EINTRAEGE);
 
         const liste = $('#ue-letzte');
         liste.innerHTML = eintraege.length === 0
-            ? '<li class="hinweis">Noch keine Einträge</li>'
-            : eintraege.map(e => `<li><span class="datum">${fmt.datum(e.datum)}</span> <span class="art">${e.art}</span> ${fmt.html(e.text)}</li>`).join('');
+            ? '<li class="hinweis">Noch keine Einträge – leg mit „+ Fahrt“ los.</li>'
+            : eintraege.map(e => `<li><span class="chip ${e.art}">${SYMBOLE[e.art]}</span>`
+                + `<span class="text"><strong>${fmt.html(e.titel)}</strong><small>${fmt.datum(e.datum)} · ${fmt.html(e.text)}</small></span>`
+                + `<span class="wert">${fmt.html(e.wert)}</span></li>`).join('');
     },
 };
 
@@ -1253,6 +1269,8 @@ const bahnrechner = (() => {
 // =====================================================================
 
 $$('.nav-knopf').forEach(k => k.addEventListener('click', () => zeige(k.dataset.ansicht)));
+// Schnellknöpfe, z. B. „+ Fahrt“ in der Übersicht
+$$('[data-sprung]').forEach(k => k.addEventListener('click', () => zeige(k.dataset.sprung)));
 
 async function appStarten(speicher, kontoText) {
     repo = speicher;

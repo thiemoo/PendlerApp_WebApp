@@ -44,12 +44,12 @@
 <!-- ===== App ===== -->
 <div id="app" hidden>
     <nav class="seitenleiste">
-        <div class="app-titel">Fahrtkosten</div>
-        <button class="nav-knopf" data-ansicht="uebersicht">Übersicht</button>
-        <button class="nav-knopf" data-ansicht="tankbeleg">Tankbeleg</button>
-        <button class="nav-knopf" data-ansicht="fahrt">Fahrt</button>
-        <button class="nav-knopf" data-ansicht="auswertung">Auswertung</button>
-        <button class="nav-knopf" data-ansicht="einstellungen">Einstellungen</button>
+        <div class="app-titel"><span class="logo">€</span>Fahrtkosten</div>
+        <button class="nav-knopf" data-ansicht="uebersicht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v8.5a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H4.5A1.5 1.5 0 0 1 3 19.5z"/></svg><span>Übersicht</span></button>
+        <button class="nav-knopf" data-ansicht="fahrt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Fahrt</span></button>
+        <button class="nav-knopf" data-ansicht="tankbeleg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg><span>Tanken</span></button>
+        <button class="nav-knopf" data-ansicht="auswertung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg><span>Auswertung</span></button>
+        <button class="nav-knopf" data-ansicht="einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Einstellungen</span></button>
         <div class="konto">
             <span id="konto-text"></span>
             <button id="abmelden" class="link hell" hidden>Abmelden</button>
@@ -59,17 +59,25 @@
     <main>
         <!-- Übersicht -->
         <section id="uebersicht" class="seite" hidden>
-            <h1 id="uebersicht-titel">Übersicht</h1>
-            <p id="uebersicht-hinweis" class="hinweis"></p>
+            <header class="seitenkopf">
+                <p class="ueberzeile" id="uebersicht-titel"></p>
+                <h1>Deine Wege, deine Kosten</h1>
+            </header>
+            <div class="held">
+                <div class="karte-titel">Pendelkosten diesen Monat</div>
+                <div class="gross" id="ue-kosten"></div>
+                <div class="hinweis" id="ue-kosten-detail"></div>
+                <div class="knopfreihe">
+                    <button type="button" class="weiss" data-sprung="fahrt">+ Fahrt</button>
+                    <button type="button" data-sprung="tankbeleg">+ Tanken</button>
+                </div>
+            </div>
+            <p id="uebersicht-hinweis" class="hinweis-box"></p>
             <div class="karten">
                 <div class="karte">
-                    <div class="karte-titel">Pendelkosten diesen Monat</div>
-                    <div class="karte-wert" id="ue-kosten"></div>
-                    <div class="hinweis" id="ue-kosten-detail"></div>
-                </div>
-                <div class="karte">
-                    <div class="karte-titel">Anteil Auto / Zug (Pendelfahrten)</div>
+                    <div class="karte-titel">Auto / Zug</div>
                     <div class="karte-wert" id="ue-anteil"></div>
+                    <div class="balken" aria-hidden="true"><span class="auto" id="ue-anteil-balken"></span><span class="zug"></span></div>
                     <div class="hinweis" id="ue-anteil-detail"></div>
                 </div>
                 <div class="karte">
@@ -83,7 +91,7 @@
                     <div class="hinweis" id="ue-kmstand-detail"></div>
                 </div>
             </div>
-            <h2>Letzte Einträge</h2>
+            <h2>Zuletzt</h2>
             <ul id="ue-letzte" class="liste"></ul>
         </section>
 
@@ -115,41 +123,58 @@
 
         <!-- Fahrt -->
         <section id="fahrt" class="seite" hidden>
-            <h1>Fahrt</h1>
-            <p class="hinweis">Pro Pendeltag eine Fahrt eintragen. Hin und zurück zählt als eine Fahrt, wenn die
-                Standardstrecke beide Wege enthält. Bei Zugfahrten sind die Bahn-km freiwillig – das Ticket kostet pauschal,
-                die km zeigen aber, was es pro km kostet. Für „nur Auto“ zählt jede Pendel-Zugfahrt mit der Standardstrecke
-                (Straße). Fahrten, die nichts mit dem Pendeln zu tun haben, als „Privatfahrt“ markieren.</p>
-            <form id="fahrt-form" class="formular" novalidate>
-                <label>Datum <input name="datum" data-datum></label>
-                <span id="vm-label">Verkehrsmittel</span>
-                <span class="zeile" role="radiogroup" aria-labelledby="vm-label">
-                    <label class="check"><input type="radio" name="verkehrsmittel" value="AUTO" checked> Auto</label>
-                    <label class="check"><input type="radio" name="verkehrsmittel" value="ZUG"> Zug</label>
-                </span>
-                <label id="fahrt-kmstand-zeile">km-Stand am Ende
-                    <span class="zeile">
-                        <input name="kmStand" inputmode="numeric" autocomplete="off" placeholder="optional, z. B. 151608" class="kurz">
-                        <span id="kmstand-info" class="hinweis"></span>
-                    </span>
+            <header class="seitenkopf">
+                <p class="ueberzeile">Neue Fahrt</p>
+                <h1>Wie warst du unterwegs?</h1>
+            </header>
+            <form id="fahrt-form" class="eintrag" novalidate>
+                <div class="wahl" role="radiogroup" aria-label="Verkehrsmittel">
+                    <label class="wahl-kachel auto">
+                        <input type="radio" name="verkehrsmittel" value="AUTO" checked>
+                        <span class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16v-3.2l2.1-5A2 2 0 0 1 7 6.5h10a2 2 0 0 1 1.9 1.3l2.1 5V16a1 1 0 0 1-1 1h-1.2M6.2 17H4a1 1 0 0 1-1-1M9.8 17h4.4M3.5 12.5h17"/><circle cx="8" cy="17" r="1.8"/><circle cx="16" cy="17" r="1.8"/></svg></span>
+                        <span>Auto<small>Tacho eintippen, fertig</small></span>
+                    </label>
+                    <label class="wahl-kachel zug">
+                        <input type="radio" name="verkehrsmittel" value="ZUG">
+                        <span class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10.5h14M8.5 21l2-4M15.5 21l-2-4"/><circle cx="9" cy="13.8" r=".6" fill="currentColor"/><circle cx="15" cy="13.8" r=".6" fill="currentColor"/></svg></span>
+                        <span>Zug<small>mit dem Ticket</small></span>
+                    </label>
+                </div>
+                <label class="gross-feld" id="fahrt-kmstand-zeile">
+                    <span class="feld-titel">Kilometerstand am Ende</span>
+                    <input name="kmStand" class="riesig" inputmode="numeric" autocomplete="off" placeholder="151 608">
+                    <span id="kmstand-info" class="hinweis"></span>
                 </label>
-                <label><span id="fahrt-km-label">Strecke (km)</span>
-                    <span class="zeile">
-                        <input name="km" inputmode="decimal" placeholder="Strecke in km">
-                        <button type="button" id="route-oeffnen" title="km aus Stationen berechnen, z. B. Zuhause → Tankstelle → Hochschule → Zuhause">Route berechnen …</button>
-                        <button type="button" id="bahn-oeffnen" title="Bahn-km zwischen zwei Bahnhöfen aus dem Fahrplan berechnen" hidden>Bahnstrecke berechnen …</button>
-                    </span>
-                </label>
-                <label>Notiz <input name="notiz" list="notiz-vorschlaege" placeholder="optional, z. B. Hochschule, Arbeit, Kinder bringen"></label>
+                <div class="felder">
+                    <label><span id="fahrt-km-label">Strecke (km)</span>
+                        <span class="zeile">
+                            <input name="km" inputmode="decimal" placeholder="Strecke in km">
+                            <button type="button" id="route-oeffnen" title="km aus Stationen berechnen, z. B. Zuhause → Tankstelle → Hochschule → Zuhause">Route …</button>
+                            <button type="button" id="bahn-oeffnen" title="Bahn-km zwischen zwei Bahnhöfen aus dem Fahrplan berechnen" hidden>Bahnstrecke …</button>
+                        </span>
+                    </label>
+                    <label>Datum <input name="datum" data-datum></label>
+                    <label class="breit">Notiz <input name="notiz" list="notiz-vorschlaege" placeholder="optional, z. B. Hochschule, Arbeit"></label>
+                </div>
                 <datalist id="notiz-vorschlaege"></datalist>
-                <label class="check" title="Z. B. Ausflug mit dem Ticket nach Nürnberg oder Kinder bringen – wird getrennt gezeigt und verfälscht den Pendel-Vergleich nicht">
-                    <input type="checkbox" name="privat"> Privatfahrt (zählt nicht zum Pendeln)</label>
+                <label class="schalter" title="Z. B. Ausflug oder Einkaufen – wird getrennt gezeigt und verfälscht den Pendel-Vergleich nicht">
+                    <input type="checkbox" name="privat"><span class="bahn"></span>
+                    <span>Privatfahrt <small>zählt nicht zum Pendeln</small></span>
+                </label>
                 <div class="knopfreihe">
                     <button type="submit" class="primaer" name="speichern">Fahrt speichern</button>
                     <button type="button" name="neu">Neu</button>
                     <button type="button" class="gefahr" name="loeschen" disabled>Löschen</button>
                 </div>
             </form>
+            <details class="erklaerung">
+                <summary>So zählt die App deine Fahrten</summary>
+                <p>Pro Pendeltag eine Fahrt eintragen; hin und zurück zählt als eine Fahrt, wenn die Standardstrecke beide
+                    Wege enthält. Beim Auto reicht der Kilometerstand am Ende – die Strecke rechnet die App ab dem letzten Stand
+                    aus. Bei Zugfahrten sind die Bahn-km freiwillig: Das Ticket kostet pauschal, die km zeigen aber, was es
+                    pro km kostet. Für „nur Auto“ zählt jede Pendel-Zugfahrt mit der Standardstrecke.</p>
+            </details>
+            <h2>Deine Fahrten</h2>
             <div class="tabelle-rahmen">
                 <table id="fahrt-tabelle" class="tabelle klickbar">
                     <thead><tr><th>Datum</th><th>Verkehrsmittel</th><th>Strecke</th><th>km-Stand</th><th>Art</th><th>Notiz</th></tr></thead>
