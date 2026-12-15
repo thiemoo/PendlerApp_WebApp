@@ -466,6 +466,39 @@ button.klein { padding: 4px 12px; font-size: 13px; }
 .felder > label { display: flex; flex-direction: column; gap: 6px; color: var(--text-leise); font-size: 13.5px; }
 .felder > label.breit { grid-column: 1 / -1; }
 
+.felder > .breit { grid-column: 1 / -1; }
+.felder.zwei { grid-template-columns: 1fr 1fr; }
+
+/* Großes Zahlenfeld mit Einheit (€, l) rechts im Feld */
+.mit-einheit { position: relative; display: block; }
+.mit-einheit input.riesig { width: 100%; max-width: none; padding-right: 52px; }
+.mit-einheit .einheit {
+    position: absolute;
+    right: 18px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 22px;
+    font-weight: 650;
+    color: var(--text-leise);
+    pointer-events: none;
+}
+#literpreis-info { margin-top: -8px; min-height: 1.4em; color: var(--tuerkis); font-weight: 600; }
+
+/* Abschnitte der Einstellungen als Karten */
+.bereich {
+    background: var(--flaeche);
+    border: 1px solid var(--rand);
+    border-radius: 24px;
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    backdrop-filter: blur(12px);
+}
+.bereich-kopf { display: flex; flex-direction: column; gap: 4px; }
+.bereich-kopf h2 { margin: 0; font-size: 18px; }
+.bereich .tabelle-rahmen { background: rgba(0, 0, 0, 0.15); border-radius: 16px; }
+
 /* Schalter für Privatfahrt */
 .schalter { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; width: fit-content; }
 .schalter input { position: absolute; opacity: 0; pointer-events: none; }
@@ -496,7 +529,7 @@ button.klein { padding: 4px 12px; font-size: 13px; }
 .schalter small { color: var(--text-leise); }
 
 .eintrag .knopfreihe button.primaer { padding: 13px 30px; font-size: 16px; }
-.eintrag button[name=loeschen]:disabled { display: none; }   /* nur beim Bearbeiten nötig */
+button[name=loeschen]:disabled { display: none; }   /* nur beim Bearbeiten eines Eintrags nötig */
 
 /* Umschalter „Nur Pendeln | Mit Privatfahrten“ */
 .umschalter { display: inline-flex; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 999px; padding: 4px; }
@@ -683,6 +716,10 @@ button.klein { padding: 4px 12px; font-size: 13px; }
     .wahl-kachel .symbol { width: 40px; height: 40px; }
     .gross-feld input.riesig { font-size: 28px; max-width: none; }
     .eintrag .knopfreihe button.primaer { flex: 1; }
+    .felder.zwei { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .mit-einheit input.riesig { font-size: 24px; padding: 12px 40px 12px 14px; }
+    .mit-einheit .einheit { right: 14px; font-size: 18px; }
+    .bereich { padding: 18px; }
 
     .held { padding: 22px; border-radius: 24px; }
     .station { grid-template-columns: 22px 1fr auto auto; }

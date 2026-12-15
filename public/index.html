@@ -28,8 +28,8 @@
 <div id="anmeldung" class="vollbild" hidden>
     <form id="anmelde-form" class="anmelde-karte">
         <h1>Fahrtkosten-Tracker</h1>
-        <p class="hinweis">Melde dich an, damit deine Daten in deinem Firebase-Projekt gespeichert werden –
-            dann siehst du sie auf jedem Gerät.</p>
+        <p class="hinweis">Was kostet dich das Pendeln wirklich? Melde dich an – dann sind deine Fahrten
+            auf jedem Gerät dabei.</p>
         <label>E-Mail <input type="email" name="email" autocomplete="username" required></label>
         <label>Passwort <input type="password" name="passwort" autocomplete="current-password" minlength="6" required></label>
         <p id="anmelde-fehler" class="fehler" role="alert"></p>
@@ -97,22 +97,41 @@
 
         <!-- Tankbeleg -->
         <section id="tankbeleg" class="seite" hidden>
-            <h1>Tankbeleg</h1>
-            <p class="hinweis">Teilfüllungen sind in Ordnung – jeden Beleg mit km-Stand vom Tacho eintragen.
-                Ab zwei Volltankungen rechnet die App Verbrauch und Kosten pro km genau (von Volltankung zu Volltankung),
-                vorher ist es eine Schätzung, die mit jedem Beleg genauer wird.</p>
-            <form id="beleg-form" class="formular" novalidate>
-                <label>Datum <input name="datum" data-datum></label>
-                <label>Betrag (€) <input name="betrag" inputmode="decimal" placeholder="z. B. 72,40"></label>
-                <label>Liter <input name="liter" inputmode="decimal" placeholder="z. B. 41,3"></label>
-                <label>km-Stand <input name="kmStand" inputmode="numeric" placeholder="z. B. 58210"></label>
-                <label class="check"><input type="checkbox" name="vollgetankt"> Vollgetankt (Tank danach randvoll)</label>
+            <header class="seitenkopf">
+                <p class="ueberzeile">Tanken</p>
+                <h1>Tank wieder voll?</h1>
+            </header>
+            <form id="beleg-form" class="eintrag" novalidate>
+                <div class="felder zwei">
+                    <label class="gross-feld"><span class="feld-titel">Betrag</span>
+                        <span class="mit-einheit"><input name="betrag" class="riesig" inputmode="decimal" autocomplete="off" placeholder="72,40"><span class="einheit">€</span></span>
+                    </label>
+                    <label class="gross-feld"><span class="feld-titel">Liter</span>
+                        <span class="mit-einheit"><input name="liter" class="riesig" inputmode="decimal" autocomplete="off" placeholder="41,3"><span class="einheit">l</span></span>
+                    </label>
+                </div>
+                <p id="literpreis-info" class="hinweis"></p>
+                <div class="felder">
+                    <label>Kilometerstand <input name="kmStand" inputmode="numeric" autocomplete="off" placeholder="z. B. 151546"></label>
+                    <label>Datum <input name="datum" data-datum></label>
+                </div>
+                <label class="schalter">
+                    <input type="checkbox" name="vollgetankt"><span class="bahn"></span>
+                    <span>Vollgetankt <small>Tank danach randvoll</small></span>
+                </label>
                 <div class="knopfreihe">
                     <button type="submit" class="primaer" name="speichern">Beleg speichern</button>
                     <button type="button" name="neu">Neu</button>
                     <button type="button" class="gefahr" name="loeschen" disabled>Löschen</button>
                 </div>
             </form>
+            <details class="erklaerung">
+                <summary>Warum der Kilometerstand und „vollgetankt“ wichtig sind</summary>
+                <p>Teilfüllungen sind in Ordnung – trag jeden Beleg mit dem Kilometerstand vom Tacho ein. Ab zwei
+                    Volltankungen rechnet die App deinen Verbrauch genau aus: alles Getankte zwischen zwei vollen Tanks
+                    geteilt durch die gefahrenen Kilometer. Vorher ist es eine Schätzung, die mit jedem Beleg besser wird.</p>
+            </details>
+            <h2>Deine Tankbelege</h2>
             <div class="tabelle-rahmen">
                 <table id="beleg-tabelle" class="tabelle klickbar">
                     <thead><tr><th>Datum</th><th>Betrag</th><th>Liter</th><th>€/Liter</th><th>km-Stand</th><th>Füllung</th></tr></thead>
@@ -186,7 +205,10 @@
         <!-- Auswertung -->
         <section id="auswertung" class="seite" hidden>
             <div class="kopf">
-                <h1>Auswertung</h1>
+                <header class="seitenkopf">
+                    <p class="ueberzeile">Auswertung</p>
+                    <h1>Wohin dein Geld fährt</h1>
+                </header>
                 <div class="umschalter" role="group">
                     <button type="button" data-privat="nein">Nur Pendeln</button>
                     <button type="button" data-privat="ja">Mit Privatfahrten</button>
@@ -213,6 +235,7 @@
             <div class="karte diagramm-karte">
                 <div id="aw-diagramm"></div>
             </div>
+            <h2>Monat für Monat</h2>
             <div class="tabelle-rahmen">
                 <table id="aw-tabelle" class="tabelle">
                     <thead><tr><th>Monat</th><th>Auto-km</th><th>Zugfahrten</th><th>Bahn-km</th><th>Auto</th><th>Ticket</th>
@@ -224,62 +247,91 @@
 
         <!-- Einstellungen -->
         <section id="einstellungen" class="seite" hidden>
-            <h1>Einstellungen</h1>
+            <header class="seitenkopf">
+                <p class="ueberzeile">Einstellungen</p>
+                <h1>Deine Grundlagen</h1>
+            </header>
 
-            <h2>Deutschland-Ticket</h2>
-            <p class="hinweis">Das Ticket zählt jeden Monat voll. Für jeden Monat gilt der Preis, der damals gültig war –
-                bei Preisänderung einfach einen neuen Eintrag mit neuem Gültig-ab-Datum anlegen.</p>
-            <form id="preis-form" class="formular" novalidate>
-                <label>Gültig ab <input name="gueltigAb" data-datum></label>
-                <label>Preis pro Monat (€) <input name="preis" inputmode="decimal" placeholder="z. B. 63,00"></label>
-                <div class="knopfreihe">
-                    <button type="submit" class="primaer" name="speichern">Preis speichern</button>
-                    <button type="button" name="neu">Neu</button>
-                    <button type="button" class="gefahr" name="loeschen" disabled>Löschen</button>
+            <div class="bereich">
+                <div class="bereich-kopf">
+                    <h2>Deutschland-Ticket</h2>
+                    <p class="hinweis">Jeder Monat zählt mit dem Preis, der damals galt. Bei einer Preisänderung einfach einen neuen Preis ab dem Stichtag eintragen.</p>
                 </div>
-                <label class="check"><input type="checkbox" id="ticket-sowieso"> Ticket läuft sowieso (z. B. Semesterticket, nicht kündbar)</label>
-                <p class="hinweis">Anhaken, wenn du das Ticket nicht kündigen kannst, z. B. als Semesterticket. Dann kostet es
-                    auch bei „nur Auto“, und jede Autofahrt sind reine Mehrkosten. Ohne Haken zeigt die App, ab wie vielen
-                    Zugfahrten sich das Ticket lohnt. Gekündigt? Einen Preis von 0 € ab dem Kündigungsdatum eintragen.</p>
-            </form>
-            <div class="tabelle-rahmen klein">
-                <table id="preis-tabelle" class="tabelle klickbar">
-                    <thead><tr><th>Gültig ab</th><th>Preis pro Monat</th></tr></thead>
-                    <tbody></tbody>
-                </table>
+                <form id="preis-form" class="felder" novalidate>
+                    <label>Gültig ab <input name="gueltigAb" data-datum></label>
+                    <label>Preis pro Monat (€) <input name="preis" inputmode="decimal" placeholder="z. B. 63,00"></label>
+                    <div class="knopfreihe breit">
+                        <button type="submit" class="primaer" name="speichern">Preis speichern</button>
+                        <button type="button" name="neu">Neu</button>
+                        <button type="button" class="gefahr" name="loeschen" disabled>Löschen</button>
+                    </div>
+                </form>
+                <div class="tabelle-rahmen klein">
+                    <table id="preis-tabelle" class="tabelle klickbar">
+                        <thead><tr><th>Gültig ab</th><th>Preis pro Monat</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <label class="schalter">
+                    <input type="checkbox" id="ticket-sowieso"><span class="bahn"></span>
+                    <span>Ticket läuft sowieso <small>z. B. Semesterticket, nicht kündbar</small></span>
+                </label>
+                <details class="erklaerung">
+                    <summary>Was bewirkt „läuft sowieso“?</summary>
+                    <p>Kannst du das Ticket nicht kündigen, kostet es auch bei „nur Auto“, und jede Autofahrt sind reine
+                        Mehrkosten. Ohne den Schalter zeigt die App, ab wie vielen Zugfahrten sich das Ticket lohnt.
+                        Gekündigt? Einen Preis von 0 € ab dem Kündigungsdatum eintragen.</p>
+                </details>
             </div>
 
-            <h2>Allgemein</h2>
-            <form id="allgemein-form" class="formular" novalidate>
-                <label>Standardstrecke (km) <input name="standardstrecke" inputmode="decimal" placeholder="z. B. 84"></label>
-                <label>Auto-Fixkosten (€/Monat) <input name="fixkosten" inputmode="decimal" placeholder="z. B. 95,00"></label>
-                <p class="hinweis">Versicherung, Steuer, Wartung – fließt ab Version 2 in die Auswertung ein.</p>
-                <label>Verbrauch laut Bordcomputer (l/100 km) <input name="bordcomputer" inputmode="decimal" placeholder="optional, z. B. 6,4"></label>
-                <label>Spritpreis (€/Liter) <input name="spritpreis" inputmode="decimal" placeholder="optional, z. B. 1,79"></label>
-                <p class="hinweis">Startwerte, damit die Autokosten von Anfang an berechnet werden. Der Bordcomputer-Wert gilt,
-                    bis es zwei Volltankungen gibt – dann rechnet die App mit deinem echten Verbrauch. Der Spritpreis gilt nur,
-                    bis du den ersten Tankbeleg erfasst; danach zählt der Preis vom neuesten Beleg.</p>
-                <div class="knopfreihe">
-                    <button type="submit" class="primaer">Einstellungen speichern</button>
-                    <span id="allgemein-gespeichert" class="hinweis"></span>
+            <div class="bereich">
+                <div class="bereich-kopf">
+                    <h2>Strecke und Auto</h2>
+                    <p class="hinweis">Damit die App von Anfang an rechnen kann.</p>
                 </div>
-            </form>
-
-            <h2>Gespeicherte Orte</h2>
-            <p class="hinweis">Orte für den Routenrechner auf der Fahrt-Seite. Neue Orte speicherst du dort mit ★.</p>
-            <div class="tabelle-rahmen klein">
-                <table id="orte-tabelle" class="tabelle">
-                    <thead><tr><th>Name</th><th>Adresse</th><th></th></tr></thead>
-                    <tbody></tbody>
-                </table>
+                <form id="allgemein-form" class="felder" novalidate>
+                    <label>Übliche Pendelstrecke (km) <input name="standardstrecke" inputmode="decimal" placeholder="z. B. 62"></label>
+                    <label>Verbrauch laut Bordcomputer (l/100 km) <input name="bordcomputer" inputmode="decimal" placeholder="optional, z. B. 5,4"></label>
+                    <label>Spritpreis (€/Liter) <input name="spritpreis" inputmode="decimal" placeholder="optional, z. B. 1,79"></label>
+                    <label>Auto-Fixkosten (€/Monat) <input name="fixkosten" inputmode="decimal" placeholder="optional, z. B. 95,00"></label>
+                    <div class="knopfreihe breit">
+                        <button type="submit" class="primaer">Speichern</button>
+                        <span id="allgemein-gespeichert" class="hinweis"></span>
+                    </div>
+                </form>
+                <details class="erklaerung">
+                    <summary>Wofür diese Werte?</summary>
+                    <p>Die Pendelstrecke ist die Vergleichsstrecke für „nur Auto“: So weit wärst du bei jeder Zugfahrt mit
+                        dem Auto gefahren. Der Bordcomputer-Verbrauch gilt, bis es zwei Volltankungen gibt; danach zeigt die
+                        App die Autokosten als Spanne zwischen deinem errechneten Verbrauch und diesem Wert. Der Spritpreis gilt
+                        nur bis zum ersten Tankbeleg. Fixkosten (Versicherung, Steuer, Wartung) fließen noch nicht in die
+                        Auswertung ein.</p>
+                </details>
             </div>
 
-            <h2>Daten</h2>
-            <p class="hinweis" id="speicherort"></p>
-            <div class="knopfreihe">
-                <button type="button" id="export">Sicherung herunterladen</button>
-                <button type="button" id="import">Sicherung einspielen …</button>
-                <input type="file" id="import-datei" accept="application/json,.json" hidden>
+            <div class="bereich">
+                <div class="bereich-kopf">
+                    <h2>Gespeicherte Orte</h2>
+                    <p class="hinweis">Für den Routenrechner. Neue Orte speicherst du dort mit ★.</p>
+                </div>
+                <div class="tabelle-rahmen klein">
+                    <table id="orte-tabelle" class="tabelle">
+                        <thead><tr><th>Name</th><th>Adresse</th><th></th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bereich">
+                <div class="bereich-kopf">
+                    <h2>Deine Daten</h2>
+                    <p class="hinweis" id="speicherort"></p>
+                </div>
+                <div class="knopfreihe">
+                    <button type="button" id="export">Sicherung herunterladen</button>
+                    <button type="button" id="import">Sicherung einspielen …</button>
+                    <input type="file" id="import-datei" accept="application/json,.json" hidden>
+                </div>
             </div>
         </section>
     </main>

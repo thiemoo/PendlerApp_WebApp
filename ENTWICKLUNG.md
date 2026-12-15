@@ -9,11 +9,18 @@ Build-Schritt. Daten liegen in **Firebase** (Cloud Firestore, Anmeldung mit E-Ma
 `App starten.bat` oder von Hand:
 
 ```powershell
-py -m http.server 8000 --directory public
+py server.py
 ```
 
 Ein Webserver ist nötig, weil der Browser von `file://` keine JavaScript-Module lädt und die Firebase-Anmeldung
-eine Webadresse braucht.
+eine Webadresse braucht. `server.py` ist `python -m http.server` mit `Cache-Control: no-cache`, damit nach
+Änderungen sofort die neue Version im Browser ist; ein anderer Port geht mit `py server.py 8080`.
+
+## Design
+
+„Ocean tide“ auf dunklem Grund: Türkis `#00D1D1` für Auto, Indigo `#4052D6` für Zug und Ticket, `#00ADAD` und
+`#005C5C` für Abstufungen, Verlauf Türkis → Indigo als Horizont in der Hauptkarte. Alle Farben stehen als
+Variablen oben in `public/css/style.css`. Auf dem Handy liegt die Navigation unten.
 
 - Tests der Rechenlogik: <http://localhost:8000/tests/>
 - Testmodus ohne Firebase: <http://localhost:8000/?lokal> – Daten nur im Browser, die Cloud-Daten bleiben unberührt

@@ -370,12 +370,27 @@ function autokostenUnbekanntHinweis(rechner) {
     const bearbeitung = new Bearbeitung(form, 'Beleg speichern');
     let belege = [];
 
+    /** Literpreis live anzeigen, sobald Betrag und Liter eingetippt sind – zum Abgleich mit der Zapfsäule. */
+    const literpreisAnzeigen = () => {
+        const info = $('#literpreis-info');
+        try {
+            const betrag = fmt.zahlLesen(form.elements.betrag.value, 'Betrag');
+            const liter = fmt.zahlLesen(form.elements.liter.value, 'Liter');
+            info.textContent = betrag > 0 && liter > 0 ? `= ${fmt.zahl(betrag / liter, 3)} € pro Liter` : '';
+        } catch {
+            info.textContent = '';
+        }
+    };
+    form.elements.betrag.addEventListener('input', literpreisAnzeigen);
+    form.elements.liter.addEventListener('input', literpreisAnzeigen);
+
     const leeren = () => {
         bearbeitung.leeren();
         const voll = form.elements.vollgetankt.checked;
         form.reset();
         form.elements.vollgetankt.checked = voll; // nächster Beleg: zuletzt gewählte Füllung
         datumSetzen(form.elements.datum, heute());
+        literpreisAnzeigen();
         auswahlAufheben(tabelle);
     };
 
@@ -386,6 +401,7 @@ function autokostenUnbekanntHinweis(rechner) {
         form.elements.liter.value = fmt.eingabe(b.liter, 2);
         form.elements.kmStand.value = String(b.kmStand);
         form.elements.vollgetankt.checked = b.vollgetankt;
+        literpreisAnzeigen();
     };
 
     form.addEventListener('submit', e => {
