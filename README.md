@@ -31,8 +31,9 @@ sie werden getrennt gezeigt.
 
 - **Strecke ausrechnen lassen:** Statt Kilometerstand kannst du auch eine Route eingeben
   (z. B. Zuhause → Tankstelle → Hochschule) oder bei Zugfahrten Start- und Zielbahnhof.
-- **Genauer Verbrauch:** Wenn du zweimal vollgetankt hast, rechnet die App mit deinem echten Verbrauch.
-  Vorher nimmt sie den Wert aus den Einstellungen.
+- **Verbrauch:** Wenn du zweimal vollgetankt hast, rechnet die App den Verbrauch aus deinen Tankbelegen aus.
+  Steht in den Einstellungen auch der Wert vom Bordcomputer, zeigt sie die Autokosten als Spanne:
+  vom einen bis zum anderen Verbrauch.
 - **Sicherung:** Unter *Einstellungen → Daten* kannst du alle Daten als Datei herunterladen und wieder einspielen.
 - **Datenschutz:** Deine Daten sind nur mit deinem Konto sichtbar. Für Routen und Bahnstrecken werden die
   eingegebenen Orte an [OpenStreetMap](https://www.openstreetmap.org) bzw. [Transitous](https://transitous.org)

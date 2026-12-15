@@ -4,7 +4,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { FirestoreSpeicher, LokalerSpeicher } from './speicher.js';
 import {
-    Kostenrechner, Grundlage, aktuellerMonat, heute, pruefeKmStand, streckeAusKmStand, aktuellerKmStand,
+    Kostenrechner, kostenspanne, Grundlage, aktuellerMonat, heute, pruefeKmStand, streckeAusKmStand, aktuellerKmStand,
     tankbeleg, fahrt, ticketpreis, einstellungen as neueEinstellungen,
 } from './rechner.js';
 import * as fmt from './format.js';
@@ -208,6 +208,22 @@ window.addEventListener('hashchange', () => {
 
 const LETZTE_EINTRAEGE = 10;
 
+/**
+ * Wert als Spanne „von – bis“: `wert` wird für beide Rechnungen ausgewertet (Verbrauch aus Tankbelegen und
+ * laut Bordcomputer). Ohne zweite Rechnung oder bei gleichem Ergebnis nur ein Wert.
+ */
+function spanne(wert, format, a, b) {
+    if (!b) return format(wert(a));
+    const x = wert(a), y = wert(b);
+    const [klein, gross] = x <= y ? [x, y] : [y, x];
+    return format(klein) === format(gross) ? format(klein) : `${format(klein)} – ${format(gross)}`;
+}
+
+/** Die zwei Monatsauswertungen für die Spanne, oder nur die normale, wenn es keine Spanne gibt. */
+function auswertungen(rechner, sp, monat) {
+    return sp ? [sp.belege.auswerten(monat), sp.bordcomputer.auswerten(monat)] : [rechner.auswerten(monat), null];
+}
+
 ansichten.uebersicht = {
     async aktualisieren() {
         const [belege, fahrten, preise, einst] = await Promise.all([
@@ -215,6 +231,7 @@ ansichten.uebersicht = {
         const rechner = new Kostenrechner(belege, fahrten, preise, einst);
         const monat = aktuellerMonat();
         const m = rechner.auswerten(monat);
+        const [a, b] = auswertungen(rechner, kostenspanne(belege, fahrten, preise, einst), monat);
 
         $('#uebersicht-titel').textContent = 'Übersicht – ' + fmt.monat(monat);
         let hinweis = '';
@@ -225,10 +242,11 @@ ansichten.uebersicht = {
         }
         $('#uebersicht-hinweis').textContent = hinweis;
 
-        $('#ue-kosten').textContent = fmt.euro(m.gesamtkosten());
+        $('#ue-kosten').textContent = spanne(x => x.gesamtkosten(), fmt.euro, a, b);
         const privatKosten = m.privatAutoFahrten > 0 && m.autokostenBekannt
-            ? ' · privat zusätzlich ' + fmt.euro(m.privatAutokosten) : '';
-        $('#ue-kosten-detail').textContent = `Auto ${fmt.euro(m.autokosten)} · Ticket ${fmt.euro(m.ticketpreis)}${privatKosten}`;
+            ? ' · privat zusätzlich ' + spanne(x => x.privatAutokosten, fmt.euro, a, b) : '';
+        $('#ue-kosten-detail').textContent = `Auto ${spanne(x => x.autokosten, fmt.euro, a, b)} · Ticket ${fmt.euro(m.ticketpreis)}`
+            + privatKosten + (b && m.autoFahrten > 0 ? ' · Spanne: Verbrauch aus Tankbelegen bis Bordcomputer' : '');
 
         // Kilometerstand: nur der zuletzt eingetippte Stand – eine Hochrechnung aus Strecken wäre ungenau
         const stand = aktuellerKmStand(fahrten, belege);
@@ -253,7 +271,7 @@ ansichten.uebersicht = {
             $('#ue-anteil-detail').textContent = `${m.autoFahrten}× Auto (${fmt.km(m.autoKm)}) · ${m.zugFahrten}× Zug${privatFahrten}`;
         }
 
-        vergleichAnzeigen(m);
+        vergleichAnzeigen(a, b);
 
         const eintraege = [
             ...belege.map(b => ({
@@ -279,31 +297,42 @@ ansichten.uebersicht = {
  * Ticket läuft sowieso: Zug ist immer am günstigsten, also zeigen wir, was das Auto extra gekostet hat.
  * Kündbares Ticket: ob es sich lohnt, gemessen an den Zugfahrten, die sonst Autofahrten gewesen wären.
  */
-function vergleichAnzeigen(m) {
+function vergleichAnzeigen(m, m2) {
     const setze = (titel, wert, detail) => {
         $('#ue-vergleich-titel').textContent = titel;
         $('#ue-vergleich').textContent = wert;
         $('#ue-vergleich-detail').textContent = detail;
     };
+    const euro = wert => spanne(wert, fmt.euro, m, m2);
     if (m.ticketLaeuftSowieso) {
         const titel = 'Mehrkosten durch das Auto';
         if (m.autoFahrten === 0) setze(titel, fmt.euro(0), 'Alle Pendelfahrten mit dem Ticket ✓');
         else if (!m.autokostenBekannt) setze(titel, '–', 'Autokosten noch unbekannt');
-        else setze(titel, fmt.euro(m.autokosten), `${m.autoFahrten}× Auto – mit dem Zug wären sie im Ticket enthalten`);
+        else setze(titel, euro(x => x.autokosten), `${m.autoFahrten}× Auto – mit dem Zug wären sie im Ticket enthalten`);
         return;
     }
     const titel = 'Lohnt sich das Ticket?';
-    const bis = m.zugfahrtenBisTicketSichLohnt();
+    // Mit Spanne: höherer Verbrauch → teurere Autofahrt → Ticket lohnt sich schon früher
+    const grenzen = [m, m2].filter(Boolean).map(x => x.zugfahrtenBisTicketSichLohnt());
+    const ab = grenzen.includes(null) ? null : Math.min(...grenzen);
+    const sicherAb = grenzen.includes(null) ? null : Math.max(...grenzen);
+    const abText = ab === sicherAb ? String(ab) : `${ab}–${sicherAb}`;
+    const zug = m.zugFahrten;
+    const fahrten = n => `${n} ${n === 1 ? 'Zugfahrt' : 'Zugfahrten'}`;
+    const autofahrt = `eine Autofahrt ≈ ${euro(x => x.autokostenProPendelfahrt)}`;
     if (m.ticketpreis === 0) {
         setze(titel, 'Kein Ticket', 'Für diesen Monat ist kein Ticketpreis eingetragen');
-    } else if (bis === null) {
+    } else if (ab === null) {
         setze(titel, '–', 'Dafür braucht es Standardstrecke und Autokosten pro km');
-    } else if (m.zugFahrten >= bis) {
-        setze(titel, 'Ja ✓', `${m.zugFahrten}× Zug spart ${fmt.euro(m.durchZugGespart())} Sprit – mehr als das Ticket (${fmt.euro(m.ticketpreis)})`);
+    } else if (zug >= sicherAb) {
+        setze(titel, 'Ja ✓', `${zug}× Zug spart ${euro(x => x.durchZugGespart())} Sprit – mehr als das Ticket (${fmt.euro(m.ticketpreis)})`);
+    } else if (zug >= ab) {
+        setze(titel, 'Wahrscheinlich ✓', `${zug}× Zug – beim höheren Verbrauch lohnt es sich schon, `
+            + `beim niedrigeren erst ab ${fahrten(sicherAb)} (${autofahrt})`);
     } else {
-        const fehlen = bis - m.zugFahrten;
-        setze(titel, `Noch ${fehlen} ${fehlen === 1 ? 'Zugfahrt' : 'Zugfahrten'}`,
-            `Lohnt sich ab ${bis} Pendelfahrten mit dem Zug im Monat (eine Autofahrt ≈ ${fmt.euro(m.autokostenProPendelfahrt)})`);
+        const fehlen = ab - zug, fehlenSicher = sicherAb - zug;
+        setze(titel, `Noch ${fehlen === fehlenSicher ? fehlen : `${fehlen}–${fehlenSicher}`} ${fehlenSicher === 1 ? 'Zugfahrt' : 'Zugfahrten'}`,
+            `Lohnt sich ab ${abText} Pendelfahrten mit dem Zug im Monat (${autofahrt})`);
     }
 }
 
@@ -586,9 +615,9 @@ const MONATE_IM_DIAGRAMM = 12;
         ansichten.auswertung.aktualisieren();
     }));
 
-    /** Beträge mit Autoanteil sind ohne Autokosten pro km nicht aussagekräftig. */
-    const autoBetrag = (m, betrag, autofahrtenImBetrag) =>
-        !m.autokostenBekannt && autofahrtenImBetrag > 0 ? '–' : fmt.euro(betrag);
+    /** Beträge mit Autoanteil sind ohne Autokosten pro km nicht aussagekräftig; mit zweiter Rechnung als Spanne. */
+    const autoBetrag = (m, m2, wert, autofahrtenImBetrag) =>
+        !m.autokostenBekannt && autofahrtenImBetrag > 0 ? '–' : spanne(wert, fmt.euro, m, m2);
 
     /** Bahn-km des Monats; „(2 von 3)“, wenn nicht bei jeder Zugfahrt km eingetragen sind. */
     const bahnKmText = m => {
@@ -615,18 +644,36 @@ const MONATE_IM_DIAGRAMM = 12;
             const [belege, fahrten, preise, einst] = await Promise.all([
                 repo.alleTankbelege(), repo.alleFahrten(), repo.alleTicketpreise(), repo.ladeEinstellungen()]);
             const r = new Kostenrechner(belege, fahrten, preise, einst);
+            const sp = kostenspanne(belege, fahrten, preise, einst);
             const proKm = r.autokostenProKm();
             const lPro100 = r.verbrauchLiterPro100Km();
-            $('#aw-pro-km').textContent = proKm !== null ? fmt.euroProKm(proKm) : '–';
-            $('#aw-verbrauch').textContent = lPro100 !== null ? fmt.zahl(lPro100, 1) + ' l/100 km' : '–';
-            const grundlage = {
-                [Grundlage.VOLLTANKUNGEN]: 'Genau: von Volltankung zu Volltankung',
-                [Grundlage.BORDCOMPUTER]: 'Laut Bordcomputer – genau ab zwei Volltankungen',
-                [Grundlage.SCHAETZUNG]: 'Schätzung – genau ab zwei Volltankungen',
-                [Grundlage.UNBEKANNT]: '',
-            }[r.grundlage];
-            $('#aw-pro-km-detail').textContent = grundlage;
-            $('#aw-verbrauch-detail').textContent = grundlage;
+            if (sp && proKm !== null) {
+                // Spanne: Verbrauch aus den Tankbelegen bis laut Bordcomputer
+                const vonBis = (x, y, format) => {
+                    const [k, g] = x <= y ? [x, y] : [y, x];
+                    return `${format(k)} – ${format(g)}`;
+                };
+                $('#aw-pro-km').textContent = vonBis(sp.belege.autokostenProKm(), sp.bordcomputer.autokostenProKm(),
+                    w => fmt.zahl(w, 3)) + ' €/km';
+                $('#aw-verbrauch').textContent = vonBis(sp.belege.verbrauch, sp.bordcomputer.verbrauch,
+                    w => fmt.zahl(w, 1)) + ' l/100 km';
+                const text = `${fmt.zahl(sp.belege.verbrauch, 1)} l aus den Tankbelegen`
+                    + (r.verbrauchAusBelegenExakt ? ' (von Volltankung zu Volltankung)' : ' (geschätzt)')
+                    + `, ${fmt.zahl(sp.bordcomputer.verbrauch, 1)} l laut Bordcomputer`;
+                $('#aw-pro-km-detail').textContent = 'Spanne: ' + text;
+                $('#aw-verbrauch-detail').textContent = text;
+            } else {
+                $('#aw-pro-km').textContent = proKm !== null ? fmt.euroProKm(proKm) : '–';
+                $('#aw-verbrauch').textContent = lPro100 !== null ? fmt.zahl(lPro100, 1) + ' l/100 km' : '–';
+                const grundlage = {
+                    [Grundlage.VOLLTANKUNGEN]: 'Genau: von Volltankung zu Volltankung',
+                    [Grundlage.BORDCOMPUTER]: 'Laut Bordcomputer – genau ab zwei Volltankungen',
+                    [Grundlage.SCHAETZUNG]: 'Schätzung – genau ab zwei Volltankungen',
+                    [Grundlage.UNBEKANNT]: '',
+                }[r.grundlage];
+                $('#aw-pro-km-detail').textContent = grundlage;
+                $('#aw-verbrauch-detail').textContent = grundlage;
+            }
 
             const standard = einst.standardstreckeKm;
             let hinweis;
@@ -641,15 +688,18 @@ const MONATE_IM_DIAGRAMM = 12;
                     : 'Nur Pendelfahrten, Privatfahrten stehen extra. ')
                     + `„Nur Auto“ rechnet jede Pendel-Zugfahrt mit der Standardstrecke (${fmt.km(standard)})`
                     + (einst.ticketLaeuftSowieso ? ' und enthält das Ticket, weil es sowieso läuft.' : ' und ohne Ticket, weil es kündbar ist.')
-                    + ' Jeder Monat nutzt den Spritpreis, der damals galt.';
+                    + ' Jeder Monat nutzt den Spritpreis, der damals galt.'
+                    + (sp ? ' Autokosten stehen als Spanne da: vom Verbrauch aus den Tankbelegen bis zum Bordcomputer-Wert.' : '');
             }
             $('#aw-hinweis').textContent = hinweis;
 
             // Ticket pro Zugfahrt im aktuellen Monat
-            const a = r.auswerten(aktuellerMonat());
-            const mitAuto = Number.isNaN(a.autokostenProPendelfahrt) ? '' : ' · mit Auto ' + fmt.euro(a.autokostenProPendelfahrt);
-            const bis = a.zugfahrtenBisTicketSichLohnt();
-            const lohntAb = bis !== null ? ` · lohnt sich ab ${bis} Pendelfahrten` : '';
+            const [a, a2] = auswertungen(r, sp, aktuellerMonat());
+            const mitAuto = Number.isNaN(a.autokostenProPendelfahrt) ? ''
+                : ' · mit Auto ' + spanne(x => x.autokostenProPendelfahrt, fmt.euro, a, a2);
+            const grenzen = [a, a2].filter(Boolean).map(x => x.zugfahrtenBisTicketSichLohnt());
+            const lohntAb = grenzen.includes(null) ? ''
+                : ` · lohnt sich ab ${spanne(x => x.zugfahrtenBisTicketSichLohnt(), String, a, a2).replace(' – ', '–')} Pendelfahrten`;
             const zugfahrten = a.zugFahrtenGesamt(mitPrivat);
             if (zugfahrten === 0) {
                 $('#aw-ticket').textContent = '–';
@@ -658,36 +708,45 @@ const MONATE_IM_DIAGRAMM = 12;
                 $('#aw-ticket').textContent = fmt.euro(a.ticketProZugfahrt(mitPrivat));
                 const privatAnteil = mitPrivat && a.privatZugFahrten > 0 ? ` (davon ${a.privatZugFahrten} privat)` : '';
                 // Ticket pro Bahn-km nur, wenn bei allen Zugfahrten km eingetragen sind – sonst wäre der Wert zu hoch
+                const autoProKmText = sp ? $('#aw-pro-km').textContent : proKm !== null ? fmt.euroProKm(proKm) : '–';
                 const proKmZug = a.zugKmVollstaendig(mitPrivat) && !Number.isNaN(a.ticketProZugKm(mitPrivat))
-                    ? ` · ${fmt.euroProKm(a.ticketProZugKm(mitPrivat))} (Auto ${proKm !== null ? fmt.euroProKm(proKm) : '–'})` : '';
+                    ? ` · ${fmt.euroProKm(a.ticketProZugKm(mitPrivat))} (Auto ${autoProKmText})` : '';
                 $('#aw-ticket-detail').textContent = `${fmt.euro(a.ticketpreis)} / ${zugfahrten} Fahrten${privatAnteil}${proKmZug}${mitAuto}${lohntAb}`;
             }
 
-            const monate = r.alleMonate(aktuellerMonat());
-            tabelleFuellen($('#aw-tabelle'), [...monate].reverse(), m => [
+            // Monate: bei einer Spanne zwei Rechnungen, Monat für Monat in derselben Reihenfolge
+            const monate = (sp ? sp.belege : r).alleMonate(aktuellerMonat());
+            const monate2 = sp ? sp.bordcomputer.alleMonate(aktuellerMonat()) : null;
+            const paare = monate.map((m, i) => [m, monate2 ? monate2[i] : null]);
+            tabelleFuellen($('#aw-tabelle'), [...paare].reverse(), ([m, m2]) => [
                 fmt.monatKurz(m.monat),
                 fmt.km(m.autoKmGesamt(mitPrivat)),
                 String(m.zugFahrtenGesamt(mitPrivat)),
                 bahnKmText(m),
-                autoBetrag(m, m.autokostenGesamt(mitPrivat), m.autoFahrtenGesamt(mitPrivat)),
+                autoBetrag(m, m2, x => x.autokostenGesamt(mitPrivat), m.autoFahrtenGesamt(mitPrivat)),
                 fmt.euro(m.ticketpreis),
-                autoBetrag(m, m.gesamtkosten(mitPrivat), m.autoFahrtenGesamt(mitPrivat)),
-                autoBetrag(m, m.nurAutoGesamt(mitPrivat), m.gesamtFahrten() + (mitPrivat ? m.privatAutoFahrten : 0)),
-                autoBetrag(m, m.nurZugGesamt(mitPrivat), mitPrivat ? m.privatAutoFahrten : 0),
+                autoBetrag(m, m2, x => x.gesamtkosten(mitPrivat), m.autoFahrtenGesamt(mitPrivat)),
+                autoBetrag(m, m2, x => x.nurAutoGesamt(mitPrivat), m.gesamtFahrten() + (mitPrivat ? m.privatAutoFahrten : 0)),
+                autoBetrag(m, m2, x => x.nurZugGesamt(mitPrivat), mitPrivat ? m.privatAutoFahrten : 0),
                 Number.isNaN(m.ticketProZugfahrt(mitPrivat)) ? '–' : fmt.euro(m.ticketProZugfahrt(mitPrivat)),
                 privatText(m),
             ]);
 
-            diagrammZeichnen(monate.slice(-MONATE_IM_DIAGRAMM).map(m => ({
-                monat: fmt.monatKurz(m.monat),
-                werte: [m.gesamtkosten(mitPrivat), m.nurAutoGesamt(mitPrivat), m.nurZugGesamt(mitPrivat)],
-            })));
+            // Diagramm: pro Wert [von, bis]; ohne Spanne sind beide gleich
+            const werte = m => [m.gesamtkosten(mitPrivat), m.nurAutoGesamt(mitPrivat), m.nurZugGesamt(mitPrivat)];
+            diagrammZeichnen(paare.slice(-MONATE_IM_DIAGRAMM).map(([m, m2]) => {
+                const w1 = werte(m), w2 = m2 ? werte(m2) : w1;
+                return { monat: fmt.monatKurz(m.monat), werte: w1.map((w, k) => [Math.min(w, w2[k]), Math.max(w, w2[k])]) };
+            }), !!sp);
         },
     };
 }
 
-/** Gruppiertes Säulendiagramm als SVG: pro Monat „Tatsächlich“, „Nur Auto“, „Nur Zug“. */
-function diagrammZeichnen(daten) {
+/**
+ * Gruppiertes Säulendiagramm als SVG: pro Monat „Tatsächlich“, „Nur Auto“, „Nur Zug“.
+ * Jeder Wert ist [von, bis]: die Säule reicht bis „von“, ein heller Aufsatz bis „bis“ zeigt die Spanne.
+ */
+function diagrammZeichnen(daten, mitSpanne = false) {
     const ziel = $('#aw-diagramm');
     const reihen = [['Tatsächlich', 'var(--reihe-1)'], ['Nur Auto', 'var(--reihe-2)'], ['Nur Zug', 'var(--reihe-3)']];
     if (daten.length === 0) {
@@ -695,7 +754,7 @@ function diagrammZeichnen(daten) {
         return;
     }
     const B = 900, H = 300, links = 56, unten = 26, oben = 10, rechts = 8;
-    const max = Math.max(1, ...daten.flatMap(d => d.werte));
+    const max = Math.max(1, ...daten.flatMap(d => d.werte.map(([, bis]) => bis)));
     const schritt = schoeneSchrittweite(max / 5);
     const obergrenze = Math.ceil(max / schritt) * schritt;
     const y = w => oben + (H - oben - unten) * (1 - w / obergrenze);
@@ -709,15 +768,22 @@ function diagrammZeichnen(daten) {
     }
     daten.forEach((d, i) => {
         const mitte = links + gruppe * (i + 0.5);
-        d.werte.forEach((w, k) => {
+        d.werte.forEach(([von, bis], k) => {
             const x = mitte + (k - 1.5) * saeule;
-            svg += `<rect x="${x}" y="${y(w)}" width="${saeule - 2}" height="${y(0) - y(w)}" rx="2" fill="${reihen[k][1]}">`
-                + `<title>${d.monat} · ${reihen[k][0]}: ${fmt.euro(w)}</title></rect>`;
+            const titel = `${d.monat} · ${reihen[k][0]}: ${fmt.euro(von)}${bis - von >= 0.005 ? ' – ' + fmt.euro(bis) : ''}`;
+            svg += `<g><title>${titel}</title>`
+                + `<rect x="${x}" y="${y(von)}" width="${saeule - 2}" height="${y(0) - y(von)}" rx="2" fill="${reihen[k][1]}"/>`;
+            if (bis - von >= 0.005) {
+                svg += `<rect x="${x}" y="${y(bis)}" width="${saeule - 2}" height="${y(von) - y(bis)}" rx="2" `
+                    + `fill="${reihen[k][1]}" fill-opacity="0.3"/>`;
+            }
+            svg += '</g>';
         });
         svg += `<text x="${mitte}" y="${H - 8}" text-anchor="middle">${d.monat}</text>`;
     });
     svg += `<line class="achse" x1="${links}" x2="${B - rechts}" y1="${y(0)}" y2="${y(0)}"/></svg>`;
-    svg += '<div class="legende">' + reihen.map(([n, f]) => `<span style="--farbe:${f}">${n}</span>`).join('') + '</div>';
+    svg += '<div class="legende">' + reihen.map(([n, f]) => `<span style="--farbe:${f}">${n}</span>`).join('')
+        + (mitSpanne ? '<span class="spanne">heller Teil: Spanne bis Bordcomputer-Verbrauch</span>' : '') + '</div>';
     ziel.innerHTML = svg;
 }
 

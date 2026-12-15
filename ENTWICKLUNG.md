@@ -60,6 +60,8 @@ firebase deploy
 
 - **Verbrauch:** von Volltankung zu Volltankung, sobald es zwei gibt; vorher der Bordcomputer-Wert aus den
   Einstellungen, sonst eine Schätzung über alle Belege.
+- **Spanne:** Gibt es einen Verbrauch aus den Tankbelegen *und* einen Bordcomputer-Wert (Unterschied ≥ 0,1 l/100 km),
+  rechnet die App zweimal (`kostenspanne()` in `rechner.js`) und zeigt alle Autokosten als „von – bis“.
 - **Auto pro km** = Verbrauch × Spritpreis des jeweiligen Monats.
 - **Tatsächlich** = Auto-km × €/km + Ticketpreis. **Nur Zug** = Ticketpreis.
   **Nur Auto** = alle Pendelfahrten mit dem Auto (Zugfahrten mit der Standardstrecke), plus Ticket, wenn es

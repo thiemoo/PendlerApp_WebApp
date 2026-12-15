@@ -171,15 +171,25 @@ const nachDatumUndKm = (a, b) => a.datum.localeCompare(b.datum) || a.kmStand - b
  * der Belege in diesem Monat, sonst der letzte Beleg davor, sonst der Start-Spritpreis, sonst der erste Beleg danach.
  */
 export class Kostenrechner {
-    constructor(belege, fahrten, ticketpreise, einst = STANDARD_EINSTELLUNGEN) {
+    /**
+     * @param festerVerbrauch optional: mit genau diesem Verbrauch (l/100 km) rechnen statt ihn zu ermitteln –
+     *                        für die Spanne „berechnet bis Bordcomputer“, siehe kostenspanne()
+     */
+    constructor(belege, fahrten, ticketpreise, einst = STANDARD_EINSTELLUNGEN, festerVerbrauch = null) {
         this.einstellungen = einst;
         this.belegeNachDatum = [...belege].sort(nachDatumUndKm);
         this.fahrten = [...fahrten];
         this.preiseNachDatum = [...ticketpreise].sort((a, b) => a.gueltigAb.localeCompare(b.gueltigAb));
 
         const basis = basisBerechnen([...belege].sort((a, b) => a.kmStand - b.kmStand));
+        /** Verbrauch allein aus den Tankbelegen (genau oder geschätzt), null ohne zwei passende Belege. */
+        this.verbrauchAusBelegen = basis ? basis.liter / basis.deltaKm * 100 : null;
+        this.verbrauchAusBelegenExakt = !!basis?.exakt;
         const bordcomputer = einst.verbrauchBordcomputerL100;
-        if (basis && basis.exakt) {
+        if (festerVerbrauch > 0) {
+            this.grundlage = Grundlage.BORDCOMPUTER;
+            this.verbrauch = festerVerbrauch;
+        } else if (basis && basis.exakt) {
             this.grundlage = Grundlage.VOLLTANKUNGEN;
             this.verbrauch = basis.liter / basis.deltaKm * 100;
         } else if (bordcomputer > 0) {
@@ -313,6 +323,25 @@ export class Kostenrechner {
         for (let m = alle[0]; m <= ende; m = naechsterMonat(m)) ergebnis.push(this.auswerten(m));
         return ergebnis;
     }
+}
+
+/**
+ * Autokosten als Spanne: einmal mit dem Verbrauch aus den Tankbelegen, einmal mit dem Bordcomputer-Wert aus den
+ * Einstellungen. Belege können täuschen (Tank nicht ganz voll, Beleg vergessen), der Bordcomputer auch –
+ * die Wahrheit liegt meist dazwischen.
+ *
+ * @returns {{belege: Kostenrechner, bordcomputer: Kostenrechner} | null} null, wenn einer der beiden Werte fehlt
+ *          oder sie praktisch gleich sind (weniger als 0,1 l/100 km Unterschied) – dann reicht eine Rechnung
+ */
+export function kostenspanne(belege, fahrten, ticketpreise, einst) {
+    const bordcomputer = einst.verbrauchBordcomputerL100;
+    const ausBelegen = new Kostenrechner(belege, fahrten, ticketpreise, einst, null);
+    const verbrauch = ausBelegen.verbrauchAusBelegen;
+    if (!(bordcomputer > 0) || verbrauch === null || Math.abs(verbrauch - bordcomputer) < 0.1) return null;
+    return {
+        belege: new Kostenrechner(belege, fahrten, ticketpreise, einst, verbrauch),
+        bordcomputer: new Kostenrechner(belege, fahrten, ticketpreise, einst, bordcomputer),
+    };
 }
 
 function basisBerechnen(b) {

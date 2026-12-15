@@ -2,7 +2,7 @@
 // OrtstrefferTest), übertragen auf JavaScript. Im Browser öffnen: http://localhost:8000/tests/ (Server mit --directory public)
 
 import {
-    Kostenrechner, Grundlage, STANDARD_EINSTELLUNGEN, einstellungen, tankbeleg, fahrt, ticketpreis,
+    Kostenrechner, kostenspanne, Grundlage, STANDARD_EINSTELLUNGEN, einstellungen, tankbeleg, fahrt, ticketpreis,
     pruefeKmStand, kmStandVorFahrt, streckeAusKmStand, aktuellerKmStand, dekodierePolyline, polylineLaengeKm, luftlinieKm, nachEntfernung, koordinate,
 } from '../js/rechner.js';
 import { zahlLesen, euro, datumLesen } from '../js/format.js';
@@ -173,6 +173,33 @@ test('Bordcomputer ohne Spritpreis kennt Verbrauch, aber keine Kosten', () => {
 test('Unplausible Startwerte werden abgelehnt', () => {
     wirft(() => E(40, 0, 65, 0));
     wirft(() => E(40, 0, 0, 179));
+});
+
+// ---------- Spanne: Verbrauch aus Tankbelegen bis Bordcomputer ----------
+
+test('Spanne: zwei Rechnungen, wenn Belege und Bordcomputer verschiedene Verbräuche ergeben', () => {
+    // Volltankungen: 27,56 l auf 787 km ≈ 3,5 l/100 km; Bordcomputer 5,4; Sprit 50,96 € / 27,56 l
+    const belege = [beleg('2026-11-16', 44.81, 23.72, 150759), beleg('2026-12-08', 50.96, 27.56, 151546)];
+    const sp = kostenspanne(belege, [auto('2026-12-09', 100)], [], E(62, 0, 5.4, 0));
+    gleich(27.56 / 787 * 100, sp.belege.verbrauchLiterPro100Km(), EPS);
+    gleich(5.4, sp.bordcomputer.verbrauchLiterPro100Km(), EPS);
+    const preis = 50.96 / 27.56;
+    gleich(27.56 / 787 * preis * 100, sp.belege.auswerten('2026-12').autokosten, 1e-6);
+    gleich(5.4 * preis, sp.bordcomputer.auswerten('2026-12').autokosten, 1e-6);
+});
+
+test('Spanne: keine, wenn ein Wert fehlt oder beide fast gleich sind', () => {
+    const belege = [beleg('2026-10-01', 80, 45, 10000), beleg('2026-10-20', 126, 70, 11000)];  // 7,0 l/100 km
+    gleich(null, kostenspanne(belege, [], [], E(62, 0, 0, 0)));        // kein Bordcomputer-Wert
+    gleich(null, kostenspanne([], [], [], E(62, 0, 5.4, 1.8)));        // keine Belege
+    gleich(null, kostenspanne(belege, [], [], E(62, 0, 7.05, 0)));     // praktisch gleich
+    wahr(kostenspanne(belege, [], [], E(62, 0, 6.0, 0)) !== null);
+});
+
+test('Spanne: auch mit geschätztem Verbrauch (ohne zwei Volltankungen)', () => {
+    const sp = kostenspanne([teil('2026-10-01', 30, 20, 10000), teil('2026-10-10', 36, 20, 10400)], [], [], E(62, 0, 6.5, 0));
+    gleich(5.0, sp.belege.verbrauchLiterPro100Km(), EPS);
+    gleich(6.5, sp.bordcomputer.verbrauchLiterPro100Km(), EPS);
 });
 
 // ---------- PendelVergleichTest ----------
